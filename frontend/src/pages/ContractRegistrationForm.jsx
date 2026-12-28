@@ -296,7 +296,7 @@ export default function ContractRegistrationForm() {
     try {
       if (selectedId) {
         // Edit mode
-        const res = await api.patch(`/api/contracts/${selectedId}`, payload);
+        const res = await api.post(`/api/contracts/${selectedId}`, payload);
         if (res.status === 200) {
           alert("قرارداد با موفقیت بروزرسانی شد.");
           fetchContracts();
@@ -326,7 +326,7 @@ export default function ContractRegistrationForm() {
     if (!confirm("آیا از حذف این قرارداد مطمئن هستید؟")) return;
 
     try {
-      const res = await api.delete(`/api/contracts/${selectedId}`);
+      const res = await api.post(`/api/contracts/${selectedId}` + "/delete");
       if (res.status === 200) {
         alert("قرارداد حذف شد.");
         fetchContracts();

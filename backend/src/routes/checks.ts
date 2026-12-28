@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { ObjectId } from "mongodb";
 import { getDb } from "../db/index.js";
 import type { Check } from "../db/types.js";
+import { buildInitialWorkflowFields, departmentIdFromRequest } from "../lib/documentWorkflow.js";
 
 const router = new Hono();
 
@@ -54,11 +55,14 @@ router.post("/", async (c) => {
   const check_number = await generateCheckNumber(fiscal_year);
   const db = getDb();
 
-  // Create journal document (with embedded lines)
+  // Create journal document (with embedded lines) و ورود به چرخه تأیید سازمانی
   const docResult = await db.collection("journal_documents").insertOne({
     document_number: `DOC-CHK-${check_number}`,
     document_type: "PETTY_CASH_PAYMENT",
-    status: "DRAFT",
+    ...buildInitialWorkflowFields({
+      createdBy: (c.get as any)("jwtPayload")?.username,
+      departmentId: departmentIdFromRequest(c),
+    }),
     fiscal_year,
     document_date: issue_date,
     description: `صدور چک ${check_number}`,
@@ -91,7 +95,7 @@ router.post("/", async (c) => {
 });
 
 // PATCH /api/checks/:id/cancel
-router.patch("/:id/cancel", async (c) => {
+router.post("/:id/cancel", async (c) => {
   const id = c.req.param("id");
   if (!ObjectId.isValid(id)) return c.json({ message: "شناسه نامعتبر" }, 400);
   const { reason } = await c.req.json();

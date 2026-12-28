@@ -113,7 +113,7 @@ router.post("/", async (c) => {
 });
 
 // PUT /api/deduction-types/:id - Update deduction type
-router.put("/:id", async (c) => {
+router.post("/:id", async (c) => {
   try {
     const id = c.req.param("id");
     if (!ObjectId.isValid(id)) {
@@ -177,7 +177,7 @@ router.put("/:id", async (c) => {
 });
 
 // DELETE /api/deduction-types/:id - Delete deduction type
-router.delete("/:id", async (c) => {
+router.post("/:id/delete", async (c) => {
   try {
     const id = c.req.param("id");
     if (!ObjectId.isValid(id)) {

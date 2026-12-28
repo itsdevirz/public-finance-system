@@ -116,7 +116,7 @@ export default function GuaranteeTypesForm() {
 
       if (selectedId) {
         // Edit mode
-        const res = await api.put(`/api/guarantee-types/${selectedId}`, payload);
+        const res = await api.post(`/api/guarantee-types/${selectedId}`, payload);
         if (res.data?.success) {
           setSaved(true);
           fetchList();
@@ -146,7 +146,7 @@ export default function GuaranteeTypesForm() {
     if (!confirm("آیا از حذف این نوع ضمانت‌نامه مطمئن هستید؟")) return;
 
     try {
-      const res = await api.delete(`/api/guarantee-types/${selectedId}`);
+      const res = await api.post(`/api/guarantee-types/${selectedId}` + "/delete");
       if (res.data?.success) {
         alert("نوع ضمانت‌نامه با موفقیت حذف شد.");
         fetchList();

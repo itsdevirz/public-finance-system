@@ -31,6 +31,7 @@ const FinancialDetailsForm = lazy(() => import("@/pages/FinancialDetailsForm"));
 const SystemSettingsForm = lazy(() => import("@/pages/SystemSettingsForm"));
 const ReportSignatureForm = lazy(() => import("@/pages/ReportSignatureForm"));
 const Users = lazy(() => import("@/pages/Users"));
+const ChangePassword = lazy(() => import("@/pages/ChangePassword"));
 const AuditLogsPage = lazy(() => import("@/pages/AuditLogsPage"));
 const CurrentOperations = lazy(() => import("@/modules/accounting/pages/CurrentOperations"));
 const Guarantees = lazy(() => import("@/modules/treasury/pages/Guarantees"));
@@ -99,7 +100,6 @@ const AutoDocument = lazy(() => import("@/modules/accounting/pages/AutoDocument"
 const CopyDocument = lazy(() => import("@/modules/accounting/pages/CopyDocument"));
 const BalanceSheet = lazy(() => import("@/modules/accounting/pages/BalanceSheet"));
 const AccountReview = lazy(() => import("@/modules/accounting/pages/AccountReview"));
-const AiChat = lazy(() => import("@/pages/AiChat"));
 // ─── گزارشات ──────────────────────────────────────────────────────────────
 const DocumentsReport = lazy(() => import("@/modules/reports/pages/DocumentsReport"));
 const AccountsReport = lazy(() => import("@/modules/reports/pages/AccountsReport"));
@@ -123,7 +123,6 @@ const PerformanceStatementsReport = lazy(() => import("@/modules/reports/pages/P
 
 /** صفحاتی که پیاده‌سازی شده‌اند — بقیه خودکار Placeholder می‌شوند */
 export const PAGE_COMPONENTS = {
-  "/ai/chat": AiChat,
   "/bookkeeping/smart-control": SanamaPerformanceControls,
   "/bookkeeping/smart-control/sanama-performance": SanamaPerformanceControls,
   "/system-management/sanama-file-check": SanamaPerformanceControls,
@@ -321,7 +320,7 @@ export const PAGE_COMPONENTS = {
   "/system-management/users": Users,
   "/system-management/audit-logs": AuditLogsPage,
   "/system-management/permissions": SystemManagement,
-  "/system-management/change-password": SystemManagement,
+  "/system-management/change-password": ChangePassword,
   "/system-management/user-performance": SystemManagement,
   "/system-management/financial-details": FinancialDetailsForm,
   "/system-management/approve-docs": SystemManagement,

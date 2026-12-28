@@ -64,6 +64,12 @@ async function ensureIndexes(db: Db): Promise<void> {
       db.collection("ip_lockouts").createIndex({ ip: 1 }, { background: true, unique: true, sparse: true }),
       db.collection("audit_logs").createIndex({ timestamp: -1 }, { background: true }),
 
+      // 🌟 Performance: requireAuth looks sessions/revocations up by token on
+      // every authenticated request; without these indexes it scans the whole
+      // collection each time.
+      db.collection("revoked_tokens").createIndex({ token: 1 }, { background: true }),
+      db.collection("active_sessions").createIndex({ token: 1 }, { background: true }),
+
       // credit_definitions
       db.collection("credit_definitions").createIndex({ createdAt: -1 }, { background: true }),
 

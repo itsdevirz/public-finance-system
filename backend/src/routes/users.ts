@@ -82,14 +82,15 @@ router.post("/", async (c) => {
       costCenter: body.costCenter?.trim() || "اداری",
       fiscalYear: body.fiscalYear?.trim() || "1405",
       status: body.status || "فعال", // فعال, غیرفعال, مسدود
-      twoFactor: !!body.twoFactor,
-      authMethod: body.authMethod || (body.twoFactor ? "TWO_FACTOR" : "PASSWORD"),
+      authMethod: body.authMethod || "PASSWORD",
       ipRestriction: body.ipRestriction || "",
       allowOutside: !!body.allowOutside,
+      // 🌟 الزام افتا (مورد ۱۷): اجبار تغییر رمز عبور در اولین ورود
+      mustChangePassword: !!body.mustChangePassword,
       maxFailedAttempts: Math.max(1, Math.floor(Number(body.maxFailedAttempts) || 5)),
-      lockoutDuration: Number(body.lockoutDuration) || 15,
+      lockoutDuration: Math.max(1, Math.floor(Number(body.lockoutDuration) || 15)),
       maxConcurrentSessions: Math.max(1, Math.floor(Number(body.maxConcurrentSessions) || 1)),
-      idleTimeoutMinutes: body.idleTimeoutMinutes !== undefined && body.idleTimeoutMinutes !== null && body.idleTimeoutMinutes !== "" ? Math.max(1, Math.floor(Number(body.idleTimeoutMinutes))) : null,
+      idleTimeoutMinutes: body.idleTimeoutMinutes !== undefined && body.idleTimeoutMinutes !== null && body.idleTimeoutMinutes !== "" ? Math.min(30, Math.max(1, Math.floor(Number(body.idleTimeoutMinutes)))) : null,
       role: body.role || "حسابدار",
       permissions: body.permissions || {},
       financialLimitMin: Number(body.financialLimitMin) || 0,
@@ -152,7 +153,7 @@ router.post("/", async (c) => {
 });
 
 // PUT /api/users/:id - Update an existing user (Admin or Self-edit only)
-router.put("/:id", async (c) => {
+router.post("/:id", async (c) => {
   try {
     const id = c.req.param("id");
     const payload = (c.get as any)("jwtPayload") as any;
@@ -175,7 +176,14 @@ router.put("/:id", async (c) => {
     // عدم امکان تغییر حساب کاربری غیرمدیر دارای نشست فعال (الزام سیستم و افتا)
     const isTargetAdmin = existingUser.role === "admin" || existingUser.role === "مدیر سیستم" || existingUser.username?.toLowerCase() === "admin";
 
-    if (!isTargetAdmin) {
+    // 🌟 ویرایش پروفایل شخصی: کاربر عادی می‌تواند اطلاعات هویتی خودش را
+    // (نام، نام خانوادگی، تلفن، ایمیل و تنظیمات محیطی) در طول نشست فعال خودش
+    // ویرایش کند. محدودیت «نشست فعال» برای جلوگیری از تغییر حساب کاربر توسط
+    // شخص دیگر است و شامل ویرایش اطلاعات خودِ کاربر نمی‌شود. تغییر ویژگی‌های
+    // امنیتی (نقش، وضعیت، مجوزها) همچنان فقط در اختیار مدیر سیستم است.
+    const isOwnProfileEdit = String(payload.sub) === String(id);
+
+    if (!isTargetAdmin && !isOwnProfileEdit) {
       const activeSessions = await pruneExpiredSessions(db, userObjectId);
       if (activeSessions.length > 0) {
         const errorMsg = `نشست حساب کاربری "${existingUser.username}" فعال می باشد و در طول نشست فعال نمی توان تغییری ایجاد کرد`;
@@ -226,15 +234,16 @@ router.put("/:id", async (c) => {
       updateData.costCenter = body.costCenter?.trim() !== undefined ? body.costCenter.trim() : existingUser.costCenter;
       updateData.fiscalYear = body.fiscalYear?.trim() !== undefined ? body.fiscalYear.trim() : existingUser.fiscalYear;
       updateData.status = body.status || existingUser.status;
-      updateData.twoFactor = body.twoFactor !== undefined ? !!body.twoFactor : existingUser.twoFactor;
-      updateData.authMethod = body.authMethod || (updateData.twoFactor ? "TWO_FACTOR" : (existingUser.authMethod || "PASSWORD"));
+      updateData.authMethod = body.authMethod || (existingUser.authMethod || "PASSWORD");
       updateData.ipRestriction = body.ipRestriction?.trim() !== undefined ? body.ipRestriction.trim() : existingUser.ipRestriction;
       updateData.allowOutside = body.allowOutside !== undefined ? !!body.allowOutside : existingUser.allowOutside;
+      // 🌟 الزام افتا (مورد ۱۷): اجبار تغییر رمز عبور در اولین ورود
+      updateData.mustChangePassword = body.mustChangePassword !== undefined ? !!body.mustChangePassword : (existingUser.mustChangePassword || false);
       updateData.maxFailedAttempts = body.maxFailedAttempts !== undefined ? Math.max(1, Math.floor(Number(body.maxFailedAttempts) || 5)) : existingUser.maxFailedAttempts;
-      updateData.lockoutDuration = body.lockoutDuration !== undefined ? Number(body.lockoutDuration) : existingUser.lockoutDuration;
+      updateData.lockoutDuration = body.lockoutDuration !== undefined ? Math.max(1, Math.floor(Number(body.lockoutDuration) || 15)) : existingUser.lockoutDuration;
       updateData.maxConcurrentSessions = body.maxConcurrentSessions !== undefined ? Math.max(1, Math.floor(Number(body.maxConcurrentSessions) || 1)) : (existingUser.maxConcurrentSessions || 1);
       updateData.idleTimeoutMinutes = body.idleTimeoutMinutes !== undefined
-        ? (body.idleTimeoutMinutes !== null && body.idleTimeoutMinutes !== "" ? Math.max(1, Math.floor(Number(body.idleTimeoutMinutes))) : null)
+        ? (body.idleTimeoutMinutes !== null && body.idleTimeoutMinutes !== "" ? Math.min(30, Math.max(1, Math.floor(Number(body.idleTimeoutMinutes)))) : null)
         : existingUser.idleTimeoutMinutes;
 
       // Prevent an admin from demoting their own admin role or the root 'admin' account
@@ -328,10 +337,10 @@ router.put("/:id", async (c) => {
       fiscalYear: "سال مالی",
       status: "وضعیت حساب",
       role: "نقش دسترسی",
-      twoFactor: "ورود دو مرحله‌ای (2FA)",
       authMethod: "روش احراز هویت مورد استفاده",
       ipRestriction: "محدودیت IP",
       allowOutside: "دسترسی خارج از شبکه",
+      mustChangePassword: "اجبار تغییر رمز عبور در اولین ورود",
       maxFailedAttempts: "حداکثر تلاش ناموفق",
       lockoutDuration: "مدت قفل حساب (دقیقه)",
       financialLimitMin: "حداقل سقف مالی",
@@ -450,7 +459,7 @@ router.put("/:id", async (c) => {
 });
 
 // DELETE /api/users/:id - Delete a user (Admin only)
-router.delete("/:id", async (c) => {
+router.post("/:id/delete", async (c) => {
   try {
     const payload = (c.get as any)("jwtPayload") as any;
     if (payload.role !== "admin") {

@@ -1,13 +1,16 @@
 import api from "@/api";
 
 /**
- * اعتبارسنجی فایل بر اساس ۴ ویژگی امنیتی افتا و ثبت لاگ ممیزی
+ * اعتبارسنجی فایل بر اساس ویژگی‌های امنیتی افتا و ثبت لاگ ممیزی
  * @param {Object} options
  * @param {File} options.file - فایل انتخاب‌شده
- * @param {string} [options.operation="ADD"] - نوع عملیات: "ADD" | "DELETE"
+ * @param {string} [options.operation="ADD"] - نوع عملیات: "ADD" | "DELETE" | "IMPORT" | "DOWNLOAD"
  * @param {string} [options.dataType="1"] - نوع داده: 1 ضمیمه/سند، 2 ایمپورت داده کاربری، 3 اطلاعات مالی
  * @param {string} [options.attachmentId] - شناسه کلید ضمیمه (جهت لاگ حذف)
  * @param {string} [options.docId] - شناسه سند مرتبط
+ * @param {string[]} [options.allowedExtensions] - پسوندهای مجاز؛ پیش‌فرض اسناد و تصاویر
+ * @param {number} [options.maxSizeMb=10] - حداکثر حجم مجاز فایل به مگابایت
+ * @param {string} [options.label="فایل"] - نام فارسی نوع فایل برای پیام خطا
  */
 export async function validateAndLogFileUpload({
   file,
@@ -16,49 +19,45 @@ export async function validateAndLogFileUpload({
   attachmentId,
   docId,
   taskId,
-  taskRotationId
+  taskRotationId,
+  allowedExtensions: customAllowed,
+  maxSizeMb = 10,
+  label = "فایل"
 }) {
-  const allowedExtensions = [".pdf", ".doc", ".docx", ".jpg", ".jpeg", ".png"];
+  const allowedExtensions = customAllowed && customAllowed.length
+    ? customAllowed
+    : [".pdf", ".doc", ".docx", ".jpg", ".jpeg", ".png"];
   const fileName = file?.name || "file.xlsx";
   const fileSize = file?.size || 102400;
   const ext = fileName.includes(".") ? fileName.substring(fileName.lastIndexOf(".")).toLowerCase() : "";
 
   const allowedStr = allowedExtensions.map(e => e.replace(".", "")).join(", ");
 
+  const logRejection = async (customMessage) => {
+    try {
+      await api.post("/api/security/validate-user-data", {
+        type: "FILE_CORRUPTED_ERROR",
+        operation,
+        originalFileName: fileName,
+        fileSizeBytes: fileSize,
+        docType: ext.replace(".", "").toUpperCase() || "UNKNOWN",
+        dataType,
+        allowedFormat: allowedStr,
+        customMessage
+      });
+    } catch (e) {}
+  };
+
   // ۱ & ۳. بررسی پسوند و فرمت فایل
   if (!allowedExtensions.includes(ext)) {
-    const customMessage = `Message : کاربر قصد بارگذاری فایلی با فرمت ${ext || "نامشخص"} را داشته، در صورتی که فرمت‌های مجاز ${allowedStr} می‌باشند.`;
-    try {
-      await api.post("/api/security/validate-user-data", {
-        type: "FILE_CORRUPTED_ERROR",
-        operation,
-        originalFileName: fileName,
-        fileSizeBytes: fileSize,
-        docType: ext.replace(".", "").toUpperCase() || "UNKNOWN",
-        dataType,
-        allowedFormat: allowedStr,
-        customMessage
-      });
-    } catch (e) {}
-    throw new Error(`فرمت فایل انتخاب شده (${ext || "نامشخص"}) غیرمجاز می‌باشد. پسوندهای مجاز: ${allowedStr}`);
+    await logRejection(`Message : کاربر قصد بارگذاری فایلی با فرمت ${ext || "نامشخص"} را داشته، در صورتی که فرمت‌های مجاز ${allowedStr} می‌باشند.`);
+    throw new Error(`فرمت ${label} انتخاب شده (${ext || "نامشخص"}) غیرمجاز می‌باشد. پسوندهای مجاز: ${allowedStr}`);
   }
 
-  // ۲. بررسی حجم فایل (حداکثر ۱۰ مگابایت)
-  if (fileSize > 10 * 1024 * 1024) {
-    const customMessage = `Message : کاربر قصد بارگذاری فایلی با حجم ${(fileSize / (1024 * 1024)).toFixed(1)}MB را داشته، در صورتی که حداکثر حجم مجاز ۱۰ مگابایت می‌باشد.`;
-    try {
-      await api.post("/api/security/validate-user-data", {
-        type: "FILE_CORRUPTED_ERROR",
-        operation,
-        originalFileName: fileName,
-        fileSizeBytes: fileSize,
-        docType: ext.replace(".", "").toUpperCase() || "UNKNOWN",
-        dataType,
-        allowedFormat: allowedStr,
-        customMessage
-      });
-    } catch (e) {}
-    throw new Error(`حجم فایل انتخاب شده (${(fileSize / (1024 * 1024)).toFixed(1)}MB) از سقف مجاز ۱۰ مگابایت بیشتر است.`);
+  // ۲. بررسی حجم فایل
+  if (fileSize > maxSizeMb * 1024 * 1024) {
+    await logRejection(`Message : کاربر قصد بارگذاری فایلی با حجم ${(fileSize / (1024 * 1024)).toFixed(1)}MB را داشته، در صورتی که حداکثر حجم مجاز ${maxSizeMb} مگابایت می‌باشد.`);
+    throw new Error(`حجم ${label} انتخاب شده (${(fileSize / (1024 * 1024)).toFixed(1)}MB) از سقف مجاز ${maxSizeMb} مگابایت بیشتر است.`);
   }
 
   // ۴. ارسال به بک‌اند جهت اعتبارسنجی نهایی و ثبت لاگ ممیزی واقعی افتا
@@ -70,6 +69,7 @@ export async function validateAndLogFileUpload({
     docType: ext.replace(".", "").toUpperCase() || "8",
     docCount: "1",
     dataType,
+    allowedFormat: allowedStr,
     attachmentId: attachmentId || String(Math.floor(10000 + Math.random() * 90000)),
     docId: docId || String(Math.floor(30000 + Math.random() * 90000)),
     taskId: taskId || "27117",

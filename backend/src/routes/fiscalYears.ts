@@ -51,7 +51,7 @@ router.post("/", async (c) => {
 });
 
 // PUT /api/fiscal-years/:id - Update an existing fiscal year
-router.put("/:id", async (c) => {
+router.post("/:id", async (c) => {
   try {
     const id = c.req.param("id");
     const body = await c.req.json();
@@ -99,7 +99,7 @@ router.put("/:id", async (c) => {
 });
 
 // DELETE /api/fiscal-years/:id - Delete a fiscal year
-router.delete("/:id", async (c) => {
+router.post("/:id/delete", async (c) => {
   try {
     const id = c.req.param("id");
     const db = getDb();

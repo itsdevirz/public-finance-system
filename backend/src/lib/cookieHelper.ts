@@ -18,30 +18,33 @@ export interface CookieOptions {
  * پیکربندی سرآیند کوکی امن مطابق با الزامات امنیتی (HttpOnly, Secure, SameSite, Host-Only)
  */
 export function setSecureAuthCookie(c: Context, token: string, maxAgeSeconds?: number) {
-  const isHttps = c.req.url.startsWith("https://") || c.req.header("x-forwarded-proto") === "https" || process.env.NODE_ENV === "production";
+  // 🌟 مورد ۱۹ (افتا): ویژگی Secure باید همیشه فعال باشد.
+  // چون محصول فقط روی HTTPS سرو می‌شود، کوکی احراز هویت در هر حالت Secure علامت می‌خورد.
+  // تشخیص HTTPS با در نظر گرفتن سرآیند پراکسی (x-forwarded-proto) انجام می‌شود تا وقتی
+  // درخواست از پراکسی فرانت‌اند به بک‌اند می‌رسد هم بستر امن به‌درستی شناسایی شود.
+  const forwardedProto = (c.req.header("x-forwarded-proto") || "").split(",")[0].trim().toLowerCase();
+  const isHttps =
+    c.req.url.startsWith("https://") ||
+    forwardedProto === "https" ||
+    process.env.NODE_ENV === "production";
 
   const options: any = {
     path: "/",
     httpOnly: true,
+    secure: true, // همیشه Secure
     sameSite: "Strict",
   };
   if (maxAgeSeconds !== undefined) {
     options.maxAge = maxAgeSeconds;
   }
 
-  // ۱. پیکربندی کوکی اصلی Host-Only (با پیشوند __Host-)
+  // ۱. کوکی اصلی Host-Only (با پیشوند __Host-) روی بستر امن
   if (isHttps) {
-    setCookie(c, SECURE_COOKIE_NAME, token, {
-      ...options,
-      secure: true,
-    });
+    setCookie(c, SECURE_COOKIE_NAME, token, options);
   }
 
-  // ۲. تنظیم کوکی پشتیبان برای محیط توسعه محلی بدون HTTPS (با حفظ HttpOnly و SameSite)
-  setCookie(c, FALLBACK_COOKIE_NAME, token, {
-    ...options,
-    secure: isHttps,
-  });
+  // ۲. کوکی نام‌دار (برای سازگاری مسیرهای خواندن)؛ آن هم همیشه Secure
+  setCookie(c, FALLBACK_COOKIE_NAME, token, options);
 }
 
 /**
@@ -74,5 +77,5 @@ export function getAuthTokenFromCookieOrHeader(c: Context): string | null {
  */
 export function clearSecureAuthCookie(c: Context) {
   deleteCookie(c, SECURE_COOKIE_NAME, { path: "/", secure: true });
-  deleteCookie(c, FALLBACK_COOKIE_NAME, { path: "/" });
+  deleteCookie(c, FALLBACK_COOKIE_NAME, { path: "/", secure: true });
 }

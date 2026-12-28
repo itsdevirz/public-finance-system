@@ -195,7 +195,7 @@ export default function CurrentOperations({ categoryFilter = null, pageTitle = "
   const handleDeleteDoc = async (id, docNumber) => {
     if (!window.confirm(`آیا از حذف سند صادر شده به شماره ${docNumber} مطمئن هستید؟`)) return;
     try {
-      await api.delete(`/api/documents/${id}`);
+      await api.post(`/api/documents/${id}` + "/delete");
       fetchPostedDocuments();
     } catch (err) {
       console.error("Delete document error:", err);

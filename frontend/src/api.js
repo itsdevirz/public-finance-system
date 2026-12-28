@@ -1,12 +1,23 @@
 import axios from "axios";
 
+// 🌟 الزام افتا (بند ۵): تمام درخواست‌های محصول باید بر بستر HTTPS باشند.
+// روی صفحه HTTPS، هیچ درخواست HTTP (محتوای مختلط) صادر نمی‌شود؛ درخواست‌ها به همان مبدأ امن
+// فرستاده می‌شوند و پروکسی معکوس/دِو سرور مسیر /api را به بک‌اند هدایت می‌کند.
+const isPageHttps = () =>
+  typeof window !== "undefined" && window.location?.protocol === "https:";
+
 const getBaseUrl = () => {
   if (typeof window !== "undefined") {
-    if (window.__API_URL__) return window.__API_URL__;
-    if (import.meta.env?.VITE_API_URL) return import.meta.env.VITE_API_URL;
+    const explicit = window.__API_URL__ || import.meta.env?.VITE_API_URL;
+    if (explicit) {
+      // روی صفحه HTTPS، آدرس HTTP ناامن پذیرفته نیست (جلوگیری از محتوای مختلط)
+      if (isPageHttps() && /^http:\/\//i.test(explicit)) return "";
+      return explicit;
+    }
     if (window.location && window.location.hostname) {
-      const protocol = window.location.protocol === "https:" ? "https:" : "http:";
-      return `${protocol}//${window.location.hostname}:8000`;
+      // روی HTTPS: همان مبدأ امن ("" یعنی آدرس نسبی) تا مرورگر همه را روی HTTPS ببیند
+      if (isPageHttps()) return "";
+      return `http://${window.location.hostname}:8000`;
     }
   }
   return "http://localhost:8000";
@@ -25,17 +36,25 @@ const api = axios.create({
  */
 export async function checkBackendHealth() {
   const host = typeof window !== "undefined" && window.location ? window.location.hostname : "localhost";
-  const candidates = [
-    api.defaults.baseURL,
-    `http://${host}:8000`,
-    `http://localhost:8000`,
-    `http://127.0.0.1:8000`,
-    `http://${host}:3000`,
-    `http://${host}:8080`,
-    ""
-  ].filter((url, idx, self) => url != null && self.indexOf(url) === idx);
+  // 🌟 روی صفحه HTTPS فقط مبدأهای امن (HTTPS) آزموده می‌شوند تا هیچ درخواست HTTP صادر نشود.
+  const candidates = isPageHttps()
+    ? [
+        api.defaults.baseURL,
+        "",                    // همان مبدأ امن (پروکسی /api)
+        `https://${host}:8000` // بک‌اند با TLS بومی
+      ]
+    : [
+        api.defaults.baseURL,
+        `http://${host}:8000`,
+        `http://localhost:8000`,
+        `http://127.0.0.1:8000`,
+        `http://${host}:3000`,
+        `http://${host}:8080`,
+        ""
+      ];
+  const uniqueCandidates = candidates.filter((url, idx, self) => url != null && self.indexOf(url) === idx);
 
-  for (const baseUrl of candidates) {
+  for (const baseUrl of uniqueCandidates) {
     try {
       const testUrl = baseUrl ? `${baseUrl}/api/health` : "/api/health";
       const res = await axios.get(testUrl, { timeout: 3000, withCredentials: true });

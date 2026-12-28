@@ -236,7 +236,7 @@ export default function MonthlyDepreciationForm() {
   const handleDeleteCalculation = async (runId) => {
     if (!confirm("آیا از حذف محاسبات این دوره و لغو کل اسناد مربوطه اطمینان دارید؟")) return;
     try {
-      const res = await api.delete(`/api/monthly-depreciations/${runId}`);
+      const res = await api.post(`/api/monthly-depreciations/${runId}` + "/delete");
       if (res.data?.success) {
         alert("محاسبات با موفقیت حذف گردید.");
         if (calcResult && calcResult._id === runId) {

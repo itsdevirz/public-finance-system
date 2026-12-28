@@ -456,7 +456,7 @@ router.post("/close-year/:id", async (c) => {
 });
 
 // DELETE /api/annual-depreciations/:id
-router.delete("/:id", async (c) => {
+router.post("/:id/delete", async (c) => {
   try {
     const id = c.req.param("id");
     if (!ObjectId.isValid(id)) return c.json({ success: false, message: "شناسه نامعتبر" }, 400);

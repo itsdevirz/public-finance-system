@@ -2,10 +2,10 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import {
   Search, Plus, Printer, FileDown, Upload, Trash2, Save
 } from "lucide-react";
-import * as XLSX from "xlsx";
 import { printTable } from "@/lib/printUtils";
 import { PageShell, PageHeader } from "@/components/layout/PageShell";
 import api from "@/api";
+import { validateAndLogFileUpload } from "@/lib/fileUploadLogger";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -283,9 +283,35 @@ export default function PersonsForm() {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    // 🌟 مورد ۱۰ (افتا): فقط فایل Excel (xlsx/xls/xlsm) مجاز است.
+    const nameLower = (file.name || "").toLowerCase();
+    if (![".xlsx", ".xls", ".xlsm"].some((ext) => nameLower.endsWith(ext))) {
+      alert("فقط فایل Excel (xlsx یا xls) قابل وارد کردن است.");
+      if (e.target) e.target.value = "";
+      return;
+    }
+
+    // 🌟 مورد ۱۰ (افتا): بررسی حجم فایل و ثبت‌نشان کامل بارگذاری/رد فایل اشخاص
+    try {
+      await validateAndLogFileUpload({
+        file,
+        operation: "IMPORT",
+        dataType: "2",
+        allowedExtensions: [".xlsx", ".xls", ".xlsm"],
+        maxSizeMb: 10,
+        label: "فایل Excel اشخاص"
+      });
+    } catch (err) {
+      alert(err.message || "فایل انتخاب‌شده مجاز نیست.");
+      if (e.target) e.target.value = "";
+      return;
+    }
+
     try {
       setLoading(true);
       const data = await file.arrayBuffer();
+      // 🌟 Performance: load xlsx (~420KB) only when a file is actually imported.
+      const XLSX = await import("xlsx");
       const workbook = XLSX.read(data, { type: "array" });
       const firstSheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[firstSheetName];
@@ -372,7 +398,7 @@ export default function PersonsForm() {
     if (!window.confirm("آیا از حذف تمامی رکوردهای اشخاص اطمینان دارید؟")) return;
     try {
       setLoading(true);
-      const res = await api.delete("/api/persons/clear-all");
+      const res = await api.post("/api/persons/clear-all" + "/delete");
       if (res.data?.success) {
         setToastMsg("تمامی رکوردهای اشخاص با موفقیت حذف شدند.");
         setTimeout(() => setToastMsg(""), 5000);
@@ -385,7 +411,7 @@ export default function PersonsForm() {
     }
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (!list || list.length === 0) {
       alert("لیستی برای دریافت خروجی اکسل وجود ندارد.");
       return;
@@ -401,6 +427,8 @@ export default function PersonsForm() {
       "شماره شبا": item.sheba || "",
     }));
 
+    // 🌟 Performance: load xlsx only on demand.
+    const XLSX = await import("xlsx");
     const worksheet = XLSX.utils.json_to_sheet(exportData);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "تعاریف اشخاص");
@@ -496,7 +524,7 @@ export default function PersonsForm() {
     };
     try {
       if (selected !== null) {
-        const res = await api.put(`/api/persons/${selected}`, record);
+        const res = await api.post(`/api/persons/${selected}`, record);
         if (res.data.success) {
           setList((l) => l.map((r) => r._id === selected ? res.data.data : r));
           setSaved(true);
@@ -519,7 +547,7 @@ export default function PersonsForm() {
     if (selected === null) return;
     if (!confirm("آیا از حذف این شخص مطمئن هستید؟")) return;
     try {
-      const res = await api.delete(`/api/persons/${selected}`);
+      const res = await api.post(`/api/persons/${selected}` + "/delete");
       if (res.data.success) {
         setList((l) => l.filter((r) => r._id !== selected));
         handleNew();
@@ -906,7 +934,7 @@ export default function PersonsForm() {
               <input
                 ref={importRef}
                 type="file"
-                accept=".xlsx,.xls,.csv"
+                accept=".xlsx,.xls,.xlsm"
                 className="hidden"
                 onChange={handleFileUpload}
               />

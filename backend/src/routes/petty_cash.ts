@@ -39,7 +39,7 @@ router.post("/", async (c) => {
   return c.json({ message: "تنخواه ثبت شد", data: serialize(inserted as Record<string, unknown>) }, 201);
 });
 
-router.patch("/:id/status", async (c) => {
+router.post("/:id/status", async (c) => {
   const id = c.req.param("id");
   if (!ObjectId.isValid(id)) return c.json({ message: "شناسه نامعتبر" }, 400);
   const { status } = await c.req.json();

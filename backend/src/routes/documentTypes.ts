@@ -318,7 +318,7 @@ router.post("/", async (c) => {
 });
 
 // ─── PUT /api/document-types/:id ─────────────────────────────────────────────
-router.put("/:id", async (c) => {
+router.post("/:id", async (c) => {
   try {
     const id = c.req.param("id");
     const body = await c.req.json();
@@ -346,7 +346,7 @@ router.put("/:id", async (c) => {
 });
 
 // ─── PATCH /api/document-types/:id/toggle ────────────────────────────────────
-router.patch("/:id/toggle", async (c) => {
+router.post("/:id/toggle", async (c) => {
   try {
     const id = c.req.param("id");
     const db = getDb();
@@ -365,7 +365,7 @@ router.patch("/:id/toggle", async (c) => {
 });
 
 // ─── DELETE /api/document-types/:id ──────────────────────────────────────────
-router.delete("/:id", async (c) => {
+router.post("/:id/delete", async (c) => {
   try {
     const id = c.req.param("id");
     const db = getDb();

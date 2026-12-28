@@ -77,7 +77,7 @@ export default function FiscalYearForm() {
 
     try {
       if (selectedId) {
-        const res = await api.put(`/api/fiscal-years/${selectedId}`, payload);
+        const res = await api.post(`/api/fiscal-years/${selectedId}`, payload);
         if (res.data?.success) {
           setList((prev) =>
             prev.map((item) => (item._id === selectedId ? res.data.data : item))
@@ -104,7 +104,7 @@ export default function FiscalYearForm() {
     e.stopPropagation();
     if (!confirm("آیا از حذف این دوره مالی مطمئن هستید؟")) return;
     try {
-      const res = await api.delete(`/api/fiscal-years/${id}`);
+      const res = await api.post(`/api/fiscal-years/${id}` + "/delete");
       if (res.data?.success) {
         setList((prev) => prev.filter((item) => item._id !== id));
         if (selectedId === id) handleNew();

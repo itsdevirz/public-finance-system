@@ -236,7 +236,7 @@ export default function ContractCard() {
 
     try {
       if (selectedId) {
-        const res = await api.put(`/api/contract-cards/${selectedId}`, form);
+        const res = await api.post(`/api/contract-cards/${selectedId}`, form);
         if (res.data?.success) {
           alert("اطلاعات کارت قرارداد با موفقیت بروزرسانی شد.");
           fetchCards();
@@ -260,7 +260,7 @@ export default function ContractCard() {
     if (!confirm("آیا از حذف این کارت قرارداد مطمئن هستید؟")) return;
 
     try {
-      const res = await api.delete(`/api/contract-cards/${selectedId}`);
+      const res = await api.post(`/api/contract-cards/${selectedId}` + "/delete");
       if (res.data?.success) {
         alert("کارت قرارداد حذف شد.");
         fetchCards();

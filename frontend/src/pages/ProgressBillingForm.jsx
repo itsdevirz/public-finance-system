@@ -301,7 +301,7 @@ export default function ProgressBillingForm() {
     try {
       if (selectedId) {
         // Edit mode
-        const res = await api.put(`/api/progress-bills/${selectedId}`, form);
+        const res = await api.post(`/api/progress-bills/${selectedId}`, form);
         if (res.data?.success) {
           alert("صورت وضعیت با موفقیت به‌روزرسانی شد.");
           fetchBills();
@@ -326,7 +326,7 @@ export default function ProgressBillingForm() {
     if (!confirm("آیا از حذف این صورت وضعیت مطمئن هستید؟")) return;
 
     try {
-      const res = await api.delete(`/api/progress-bills/${selectedId}`);
+      const res = await api.post(`/api/progress-bills/${selectedId}` + "/delete");
       if (res.data?.success) {
         alert("صورت وضعیت حذف شد.");
         fetchBills();
@@ -375,7 +375,7 @@ export default function ProgressBillingForm() {
     if (!selectedId) return;
     try {
       const updated = { ...form, status: "تایید شده" };
-      const res = await api.put(`/api/progress-bills/${selectedId}`, updated);
+      const res = await api.post(`/api/progress-bills/${selectedId}`, updated);
       if (res.data?.success) {
         setForm(updated);
         alert("وضعیت صورت وضعیت به 'تایید شده' تغییر یافت.");
@@ -390,7 +390,7 @@ export default function ProgressBillingForm() {
     if (!selectedId) return;
     try {
       const updated = { ...form, status: "پرداخت شده" };
-      const res = await api.put(`/api/progress-bills/${selectedId}`, updated);
+      const res = await api.post(`/api/progress-bills/${selectedId}`, updated);
       if (res.data?.success) {
         setForm(updated);
         alert("وضعیت صورت وضعیت به 'پرداخت شده' تغییر یافت.");

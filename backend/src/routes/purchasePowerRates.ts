@@ -106,7 +106,7 @@ router.post("/", async (c) => {
 });
 
 // PUT /api/purchase-power-rates/:id - Update rate
-router.put("/:id", async (c) => {
+router.post("/:id", async (c) => {
   try {
     const id = c.req.param("id");
     if (!ObjectId.isValid(id)) {
@@ -160,7 +160,7 @@ router.put("/:id", async (c) => {
 });
 
 // DELETE /api/purchase-power-rates/:id - Delete rate
-router.delete("/:id", async (c) => {
+router.post("/:id/delete", async (c) => {
   try {
     const id = c.req.param("id");
     if (!ObjectId.isValid(id)) {

@@ -29,7 +29,7 @@ function isValidSanamaCode(personKind: string, detailClass: string): boolean {
 }
 
 // DELETE /api/persons/clear-all - Clear all persons
-router.delete("/clear-all", async (c) => {
+router.post("/clear-all/delete", async (c) => {
   try {
     const db = getDb();
     const result = await db.collection("persons").deleteMany({});
@@ -239,7 +239,7 @@ router.post("/", async (c) => {
 });
 
 // PUT /api/persons/:id - Update a person
-router.put("/:id", async (c) => {
+router.post("/:id", async (c) => {
   try {
     const id = c.req.param("id");
     const body = await c.req.json();
@@ -294,7 +294,7 @@ router.put("/:id", async (c) => {
 });
 
 // DELETE /api/persons/:id - Delete a person
-router.delete("/:id", async (c) => {
+router.post("/:id/delete", async (c) => {
   try {
     const id = c.req.param("id");
     const db = getDb();

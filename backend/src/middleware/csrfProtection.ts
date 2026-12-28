@@ -9,6 +9,10 @@ const SENSITIVE_HTTP_METHODS = new Set(["POST", "PUT", "DELETE", "PATCH"]);
 const EXEMPT_PATHS = new Set([
   "/api/auth/login",
   "/api/auth/register",
+  "/api/auth/cert-login",
+  "/api/auth/device/activate",
+  "/api/auth/device/challenge",
+  "/api/auth/device/login",
   "/api/auth/setup-status",
   "/api/auth/csrf-token",
   "/api/security/audit-failure",

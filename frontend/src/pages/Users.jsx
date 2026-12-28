@@ -150,10 +150,10 @@ const INITIAL_USER = {
   costCenter: "اداری",
   fiscalYear: "1405",
   status: "فعال", // فعال, غیرفعال, قفل شده
-  twoFactor: false,
   authMethod: "PASSWORD",
   ipRestriction: "",
   allowOutside: false,
+  mustChangePassword: true, // 🌟 الزام افتا (مورد ۱۷): کاربر جدید در اولین ورود ملزم به تغییر رمز است
   maxFailedAttempts: 5,
   lockoutDuration: 15,
   maxConcurrentSessions: 1,
@@ -189,6 +189,8 @@ export default function Users() {
   const [activeFormTab, setActiveFormTab] = useState("general");
   const [showFormCard, setShowFormCard] = useState(false);
   const [changePasswordChecked, setChangePasswordChecked] = useState(false);
+  // حالت «ویرایش اطلاعات شخصی»: وقتی کاربر عادی با دکمه ویرایش پروفایل خود را باز می‌کند
+  const [selfEditMode, setSelfEditMode] = useState(false);
 
   const [auditLogs, setAuditLogs] = useState([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
@@ -210,6 +212,17 @@ export default function Users() {
   });
 
   const isAdminUser = currentUser?.role === "admin" || currentUser?.role === "مدیر سیستم" || currentUser?.username?.toLowerCase() === "admin";
+
+  // آیا کاربر انتخاب‌شده همان کاربر جاری است؟ (برای ویرایش پروفایل شخصی)
+  const isOwnProfile = !!selectedUser && (
+    (currentUser?._id && String(currentUser._id) === String(selectedUser._id || selectedUser.id)) ||
+    (currentUser?.id && String(currentUser.id) === String(selectedUser._id || selectedUser.id)) ||
+    (currentUser?.username && currentUser.username.toLowerCase() === selectedUser.username?.toLowerCase())
+  );
+
+  // کاربر عادی در حالت ویرایش، فقط می‌تواند اطلاعات هویتی خودش را تغییر دهد
+  const canEditSelfFields = !isAdminUser && isOwnProfile && selfEditMode;
+  const generalFieldsEditable = isAdminUser || canEditSelfFields;
 
   const availableTabs = useMemo(() => {
     const tabs = [
@@ -386,16 +399,19 @@ export default function Users() {
     setShowFormCard(false);
     setSelectedUser(null);
     setFormState(INITIAL_USER);
+    setSelfEditMode(false);
   };
 
-  const handleEditUser = (user) => {
+  const handleEditUser = (user, options = {}) => {
     setSelectedUser(user);
     setChangePasswordChecked(false);
+    setSelfEditMode(!!options.editable);
     const isAdminUser = user?.role === "admin" || user?.role === "مدیر سیستم" || user?.username?.toLowerCase() === "admin";
     setFormState({
       ...INITIAL_USER,
       ...(user || {}),
       password: "", // Keep password blank for edit security
+      mustChangePassword: !!user?.mustChangePassword, // 🌟 مورد ۱۷: مقدار واقعی کاربر (نه پیش‌فرض)
       permissions: isAdminUser
         ? { ...ROLE_PRESETS["مدیر سیستم"] }
         : {
@@ -437,6 +453,17 @@ export default function Users() {
       alert("تعیین رمز عبور برای کاربر جدید الزامی است. لطفاً در تب 'امنیت و ورود' رمز عبور معتبری وارد نمایید.");
       return;
     }
+    // 🌟 الزام افتا (مورد ۲۱ و ۲۲): حداکثر تلاش ناموفق و مدت زمان قفل شدن باید عددی مثبت (بزرگ‌تر از صفر) باشند
+    if (!Number.isInteger(Number(formState.maxFailedAttempts)) || Number(formState.maxFailedAttempts) <= 0) {
+      setActiveFormTab("security");
+      alert("«حداکثر تلاش ناموفق» باید یک عدد صحیح بزرگ‌تر از صفر باشد.");
+      return;
+    }
+    if (!Number.isInteger(Number(formState.lockoutDuration)) || Number(formState.lockoutDuration) <= 0) {
+      setActiveFormTab("security");
+      alert("«مدت زمان قفل شدن» باید یک عدد صحیح بزرگ‌تر از صفر باشد.");
+      return;
+    }
     setLoading(true);
     try {
       if (selectedUser) {
@@ -446,7 +473,7 @@ export default function Users() {
           delete payload.password;
         }
         const targetId = selectedUser._id || selectedUser.id;
-        const res = await api.put(`/api/users/${targetId}`, payload);
+        const res = await api.post(`/api/users/${targetId}`, payload);
         if (res.data?.success) {
           const updatedUser = res.data.data;
           setUsers(prevUsers => prevUsers.map(u => String(u._id || u.id) === String(targetId) ? updatedUser : u));
@@ -494,7 +521,7 @@ export default function Users() {
     }
     if (!confirm(`آیا از حذف کامل کاربر "${username}" اطمینان دارید؟`)) return;
     try {
-      const res = await api.delete(`/api/users/${id}`);
+      const res = await api.post(`/api/users/${id}` + "/delete");
       if (res.data?.success) {
         setUsers(users.filter(u => u._id !== id));
         fetchLogs();
@@ -608,6 +635,11 @@ export default function Users() {
               {activeFormTab === "general" && (
                 <div className="space-y-4">
                   <div className="border-r-4 border-primary/50 pr-3 font-bold text-xs text-foreground mb-2">اطلاعات هویتی کاربر</div>
+                  {canEditSelfFields && (
+                    <div className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-[11px] font-semibold text-primary">
+                      شما در حال ویرایش اطلاعات خودتان هستید. فقط نام، نام خانوادگی، شماره تماس، ایمیل و تنظیمات محیطی قابل تغییر است؛ سایر موارد توسط مدیر سیستم تعیین می‌شود.
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                     <div className="space-y-1">
                       <Label className="text-xs font-semibold">نام کاربری (ورود)</Label>
@@ -623,7 +655,7 @@ export default function Users() {
                     <div className="space-y-1">
                       <Label className="text-xs font-semibold">نام</Label>
                       <Input
-                        disabled={currentUser?.role !== "admin"}
+                        disabled={!generalFieldsEditable}
                         value={formState.firstName}
                         onChange={(e) => setFormState({ ...formState, firstName: e.target.value })}
                         className="h-8.5 text-xs"
@@ -633,7 +665,7 @@ export default function Users() {
                     <div className="space-y-1">
                       <Label className="text-xs font-semibold">نام خانوادگی</Label>
                       <Input
-                        disabled={currentUser?.role !== "admin"}
+                        disabled={!generalFieldsEditable}
                         value={formState.lastName}
                         onChange={(e) => setFormState({ ...formState, lastName: e.target.value })}
                         className="h-8.5 text-xs"
@@ -665,7 +697,7 @@ export default function Users() {
                     <div className="space-y-1">
                       <Label className="text-xs font-semibold">شماره تماس همراه</Label>
                       <Input
-                        disabled={currentUser?.role !== "admin"}
+                        disabled={!generalFieldsEditable}
                         value={formState.phone}
                         onChange={(e) => setFormState({ ...formState, phone: e.target.value })}
                         className="h-8.5 text-xs font-mono"
@@ -675,7 +707,7 @@ export default function Users() {
                     <div className="sm:col-span-2 space-y-1">
                       <Label className="text-xs font-semibold">آدرس ایمیل</Label>
                       <Input
-                        disabled={currentUser?.role !== "admin"}
+                        disabled={!generalFieldsEditable}
                         type="email"
                         value={formState.email}
                         onChange={(e) => setFormState({ ...formState, email: e.target.value })}
@@ -835,8 +867,9 @@ export default function Users() {
                       <Label className="text-xs font-semibold">حداکثر تلاش ناموفق</Label>
                       <Input
                         type="number"
+                        min="1"
                         value={formState.maxFailedAttempts}
-                        onChange={(e) => setFormState({ ...formState, maxFailedAttempts: Number(e.target.value) })}
+                        onChange={(e) => setFormState({ ...formState, maxFailedAttempts: Math.max(1, Math.floor(Number(e.target.value) || 1)) })}
                         className="h-8.5 text-xs w-28"
                       />
                     </div>
@@ -844,8 +877,9 @@ export default function Users() {
                       <Label className="text-xs font-semibold">مدت زمان قفل شدن (دقیقه)</Label>
                       <Input
                         type="number"
+                        min="1"
                         value={formState.lockoutDuration}
-                        onChange={(e) => setFormState({ ...formState, lockoutDuration: Number(e.target.value) })}
+                        onChange={(e) => setFormState({ ...formState, lockoutDuration: Math.max(1, Math.floor(Number(e.target.value) || 1)) })}
                         className="h-8.5 text-xs w-28"
                       />
                     </div>
@@ -888,15 +922,6 @@ export default function Users() {
                       <label className="flex items-center gap-2.5 cursor-pointer">
                         <input
                           type="checkbox"
-                          checked={formState.twoFactor}
-                          onChange={(e) => setFormState({ ...formState, twoFactor: e.target.checked })}
-                          className="rounded border-border text-primary h-4.5 w-4.5"
-                        />
-                        <span className="text-xs font-semibold text-foreground/80">فعال بودن ورود دو مرحله‌ای (2FA SMS)</span>
-                      </label>
-                      <label className="flex items-center gap-2.5 cursor-pointer">
-                        <input
-                          type="checkbox"
                           checked={formState.allowOutside}
                           onChange={(e) => setFormState({ ...formState, allowOutside: e.target.checked })}
                           className="rounded border-border text-primary h-4.5 w-4.5"
@@ -906,7 +931,8 @@ export default function Users() {
                       <label className="flex items-center gap-2.5 cursor-pointer">
                         <input
                           type="checkbox"
-                          defaultChecked
+                          checked={!!formState.mustChangePassword}
+                          onChange={(e) => setFormState({ ...formState, mustChangePassword: e.target.checked })}
                           className="rounded border-border text-primary h-4.5 w-4.5"
                         />
                         <span className="text-xs font-semibold text-foreground/80">اجبار تغییر رمز عبور در اولین ورود</span>
@@ -1215,6 +1241,7 @@ export default function Users() {
                     <div className="space-y-1">
                       <Label className="text-xs font-semibold">سال مالی فعال</Label>
                       <Input
+                        disabled={!generalFieldsEditable}
                         value={(formState.preferences || {}).fiscalYear || "1405"}
                         onChange={(e) => setFormState({
                           ...formState,
@@ -1226,6 +1253,7 @@ export default function Users() {
                     <div className="space-y-1">
                       <Label className="text-xs font-semibold">شرکت پیش‌فرض</Label>
                       <Input
+                        disabled={!generalFieldsEditable}
                         value={(formState.preferences || {}).company || "سازمان مرکزی مالی"}
                         onChange={(e) => setFormState({
                           ...formState,
@@ -1237,6 +1265,7 @@ export default function Users() {
                     <div className="space-y-1">
                       <Label className="text-xs font-semibold">تم محیط برنامه</Label>
                       <select
+                        disabled={!generalFieldsEditable}
                         value={(formState.preferences || {}).theme || "light"}
                         onChange={(e) => setFormState({
                           ...formState,
@@ -1251,6 +1280,7 @@ export default function Users() {
                     <div className="space-y-1">
                       <Label className="text-xs font-semibold font-mono">فرمت تاریخ</Label>
                       <select
+                        disabled={!generalFieldsEditable}
                         value={(formState.preferences || {}).dateFormat || "shamsi"}
                         onChange={(e) => setFormState({
                           ...formState,
@@ -1274,6 +1304,7 @@ export default function Users() {
                     <div className="w-56 space-y-1">
                       <Label className="text-[10px] font-bold text-muted-foreground block">کد پرسنلی متصل</Label>
                       <Input
+                        disabled={currentUser?.role !== "admin"}
                         value={formState.employeeId || ""}
                         onChange={(e) => setFormState({ ...formState, employeeId: e.target.value })}
                         className="h-8.5 text-xs font-mono w-full"
@@ -1294,14 +1325,16 @@ export default function Users() {
                 >
                   انصراف و بستن فرم
                 </Button>
-                <Button
-                  type="submit"
-                  disabled={loading}
-                  className="font-bold text-xs h-9 px-6 bg-primary hover:bg-primary/95 text-primary-foreground shadow"
-                >
-                  <Save className="h-4 w-4 ml-1" />
-                  {loading ? "در حال ذخیره‌سازی..." : "ذخیره تغییرات کاربر"}
-                </Button>
+                {generalFieldsEditable && (
+                  <Button
+                    type="submit"
+                    disabled={loading}
+                    className="font-bold text-xs h-9 px-6 bg-primary hover:bg-primary/95 text-primary-foreground shadow"
+                  >
+                    <Save className="h-4 w-4 ml-1" />
+                    {loading ? "در حال ذخیره‌سازی..." : "ذخیره تغییرات کاربر"}
+                  </Button>
+                )}
               </div>
             </form>
           </CardContent>
@@ -1386,7 +1419,7 @@ export default function Users() {
                       <th className="px-4 text-center">وضعیت</th>
                       <th className="px-4">نقش دسترسی</th>
                       <th className="px-4">آخرین ورود</th>
-                      <th className="px-4 w-28 text-center">{currentUser?.role === "admin" ? "عملیات" : "مشاهده پروفایل"}</th>
+                      <th className="px-4 w-28 text-center">{currentUser?.role === "admin" ? "عملیات" : "مشاهده / ویرایش"}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -1473,9 +1506,23 @@ export default function Users() {
                                   })()}
                                 </div>
                               ) : (
-                                <div className="flex items-center justify-center">
-                                  <button onClick={() => handleEditUser(user)} className="text-muted-foreground hover:text-primary transition-colors" title="مشاهده پروفایل">
+                                <div className="flex items-center justify-center gap-2">
+                                  <button
+                                    onClick={() => handleEditUser(user)}
+                                    className="text-muted-foreground hover:text-primary transition-colors p-1.5 rounded-lg hover:bg-primary/10 cursor-pointer"
+                                    title="مشاهده پروفایل"
+                                  >
                                     <Eye className="h-4 w-4" />
+                                  </button>
+                                  <button
+                                    onClick={() => handleEditUser(user, { editable: true })}
+                                    className={cn(
+                                      "transition-colors p-1.5 rounded-lg hover:bg-primary/10 cursor-pointer",
+                                      selfEditMode && isOwnProfile ? "text-primary font-bold bg-primary/15" : "text-muted-foreground hover:text-primary"
+                                    )}
+                                    title="ویرایش اطلاعات من"
+                                  >
+                                    <Edit2 className="h-4 w-4" />
                                   </button>
                                 </div>
                               )}

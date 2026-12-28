@@ -4,6 +4,7 @@ import { getDb } from "../db/index.js";
 import type { Agreement, CreditAllocation, CreditReceipt, CreditDelegation } from "../db/types.js";
 import { logAuditEvent, extractClientIp } from "../lib/auditLogger.js";
 import { verifyToken } from "../lib/auth.js";
+import { buildInitialWorkflowFields, departmentIdFromRequest } from "../lib/documentWorkflow.js";
 
 const router = new Hono();
 
@@ -49,8 +50,34 @@ function getAuthUser(c: any) {
 // ─── Agreements ───────────────────────────────────────────────────────────────
 
 router.get("/agreements", async (c) => {
-  const data = await getDb().collection<Agreement>("agreements").find().toArray();
-  return c.json({ data: data.map((d) => serialize(d as Record<string, unknown>)), message: "لیست موافقتنامه‌ها" });
+  const db = getDb();
+  const data = await db.collection<Agreement>("agreements").find().sort({ _id: -1 }).toArray();
+
+  // پیوست مرحله گردش کار سند حسابداری مرتبط با هر موافقتنامه
+  // تا در «ثبت موافقتنامه» وضعیت فعلی سند (مثلاً لیست اسناد / تنظیم حساب) نمایش داده شود.
+  const agreementIds = data.map((d) => d._id?.toHexString()).filter(Boolean) as string[];
+  const journals = agreementIds.length
+    ? await db.collection("journal_documents")
+        .find({ agreement_id: { $in: agreementIds } })
+        .project({ agreement_id: 1, document_number: 1, workflowStep: 1, currentAssigneeRole: 1, status: 1, rejectionCount: 1, isPermanentlyRejected: 1 })
+        .sort({ _id: -1 })
+        .toArray()
+    : [];
+  const journalByAgreement = new Map<string, any>();
+  for (const j of journals) {
+    const key = String(j.agreement_id);
+    if (!journalByAgreement.has(key)) journalByAgreement.set(key, j);
+  }
+
+  const enriched = data.map((d) => {
+    const j = d._id ? journalByAgreement.get(d._id.toHexString()) : null;
+    return {
+      ...serialize(d as Record<string, unknown>),
+      journal: j ? serialize(j as Record<string, unknown>) : null,
+    };
+  });
+
+  return c.json({ data: enriched, message: "لیست موافقتنامه‌ها" });
 });
 
 router.post("/agreements", async (c) => {
@@ -90,7 +117,7 @@ router.post("/agreements", async (c) => {
   const inserted = await getDb().collection<Agreement>("agreements").findOne({ _id: result.insertedId });
   const authUser = getAuthUser(c);
 
-  // ثبت اتوماتیک سند حسابداری دوبل در دفتر کل (journal_documents)
+  // ثبت سند حسابداری دوبل در دفتر کل (journal_documents) و ورود به چرخه تأیید سازمانی
   if (body.status === "confirmed" || body.issue_journal_voucher !== false) {
     try {
       const docNum = `DOC-AGR-${Date.now()}`;
@@ -98,7 +125,7 @@ router.post("/agreements", async (c) => {
         document_number: docNum,
         document_type: "BUDGET_AGREEMENT",
         fiscal_year: Number(body.fiscal_year) || 1404,
-        status: "CONFIRMED",
+        ...buildInitialWorkflowFields({ createdBy: authUser.username, departmentId: departmentIdFromRequest(c, body.departmentId) }),
         document_date: new Date().toLocaleDateString("fa-IR"),
         description: `سند حسابداری خودکار موافقتنامه بودجه (${sourceTitle}): ${body.title || agreement_number}`,
         agreement_id: result.insertedId.toHexString(),
@@ -160,10 +187,10 @@ router.post("/agreements", async (c) => {
     console.error("Audit log error on agreement insert:", err);
   }
 
-  return c.json({ message: "موافقتنامه با موفقیت ثبت و سند حسابداری خودکار صادر گردید", data: serialize(inserted as Record<string, unknown>) }, 201);
+  return c.json({ message: "موافقتنامه با موفقیت ثبت شد و سند حسابداری آن برای گردش تأیید (تنظیم حساب ← رئیس امور مالی ← مدیر مالی و ذیحساب ← رئیس دستگاه) ایجاد گردید.", data: serialize(inserted as Record<string, unknown>) }, 201);
 });
 
-router.put("/agreements/:id", async (c) => {
+router.post("/agreements/:id", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }
@@ -216,7 +243,7 @@ router.put("/agreements/:id", async (c) => {
         document_number: docNum,
         document_type: isReduction ? "AGREEMENT_REDUCTION" : "AGREEMENT_INCREASE",
         fiscal_year: Number(body.fiscal_year || oldDoc.fiscal_year) || 1404,
-        status: "CONFIRMED",
+        ...buildInitialWorkflowFields({ createdBy: authUser.username, departmentId: departmentIdFromRequest(c, (body as any).departmentId) }),
         document_date: new Date().toLocaleDateString("fa-IR"),
         description: isReduction
           ? `سند حسابداری معکوس اصلاحیه کاهش اعتبار موافقتنامه (${sourceTitle}): ${oldDoc.title || oldDoc.agreement_number}`
@@ -303,7 +330,7 @@ router.put("/agreements/:id", async (c) => {
   return c.json({ message: "موافقتنامه با موفقیت ویرایش و سند اصلاحی مربوطه ثبت گردید", data: serialize(result as Record<string, unknown>) });
 });
 
-router.delete("/agreements/:id", async (c) => {
+router.post("/agreements/:id/delete", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }
@@ -388,14 +415,14 @@ router.post("/allocations", async (c) => {
   const inserted = await db.collection<CreditAllocation>("credit_allocations").findOne({ _id: result.insertedId });
   const authUser = getAuthUser(c);
 
-  // صدور اتوماتیک سند حسابداری تعهدی بودجه‌ای تخصیص
+  // ایجاد سند حسابداری تعهدی بودجه‌ای تخصیص و ورود آن به چرخه تأیید
   try {
     const docNum = `DOC-ALLOC-${Date.now()}`;
     await db.collection("journal_documents").insertOne({
       document_number: docNum,
       document_type: "CREDIT_ALLOCATION",
       fiscal_year: Number(body.fiscal_year) || 1404,
-      status: "CONFIRMED",
+      ...buildInitialWorkflowFields({ createdBy: authUser.username, departmentId: departmentIdFromRequest(c, body.departmentId) }),
       document_date: new Date().toLocaleDateString("fa-IR"),
       description: `سند حسابداری خودکار تخصیص اعتبار (${sourceTitle}): ${body.title || allocation_number}`,
       allocation_id: result.insertedId.toHexString(),
@@ -450,10 +477,10 @@ router.post("/allocations", async (c) => {
     });
   } catch (_) {}
 
-  return c.json({ message: "تخصیص اعتبار ثبت و سند حسابداری مربوطه صادر گردید", data: serialize(inserted as Record<string, unknown>) }, 201);
+  return c.json({ message: "تخصیص اعتبار ثبت شد و سند حسابداری آن برای گردش تأیید ایجاد گردید.", data: serialize(inserted as Record<string, unknown>) }, 201);
 });
 
-router.put("/allocations/:id", async (c) => {
+router.post("/allocations/:id", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }
@@ -476,7 +503,7 @@ router.put("/allocations/:id", async (c) => {
   return c.json({ message: "تخصیص با موفقیت ویرایش شد", data: serialize(result as Record<string, unknown>) });
 });
 
-router.delete("/allocations/:id", async (c) => {
+router.post("/allocations/:id/delete", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }
@@ -505,7 +532,7 @@ router.post("/requests", async (c) => {
   return c.json({ message: "درخواست وجه ثبت شد", data: serialize(inserted as Record<string, unknown>) }, 201);
 });
 
-router.put("/requests/:id", async (c) => {
+router.post("/requests/:id", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }
@@ -525,7 +552,7 @@ router.put("/requests/:id", async (c) => {
   return c.json({ message: "درخواست وجه با موفقیت ویرایش شد", data: serialize(result as Record<string, unknown>) });
 });
 
-router.delete("/requests/:id", async (c) => {
+router.post("/requests/:id/delete", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }
@@ -573,7 +600,7 @@ router.post("/delegations", async (c) => {
   return c.json({ message: "تفویض اعتبار ثبت شد", data: serialize(inserted as Record<string, unknown>) }, 201);
 });
 
-router.put("/delegations/:id", async (c) => {
+router.post("/delegations/:id", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }
@@ -593,7 +620,7 @@ router.put("/delegations/:id", async (c) => {
   return c.json({ message: "تفویض اعتبار با موفقیت ویرایش شد", data: serialize(result as Record<string, unknown>) });
 });
 
-router.delete("/delegations/:id", async (c) => {
+router.post("/delegations/:id/delete", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }
@@ -648,7 +675,7 @@ router.post("/definitions", async (c) => {
   return c.json({ message: "اعتبار با موفقیت ثبت شد", data: serialize(inserted as Record<string, unknown>) }, 201);
 });
 
-router.put("/definitions/:id", async (c) => {
+router.post("/definitions/:id", async (c) => {
   const id = c.req.param("id");
   let oid: import("mongodb").ObjectId;
   try {
@@ -667,7 +694,7 @@ router.put("/definitions/:id", async (c) => {
   return c.json({ message: "اعتبار با موفقیت ویرایش شد", data: serialize(result as Record<string, unknown>) });
 });
 
-router.delete("/definitions/:id", async (c) => {
+router.post("/definitions/:id/delete", async (c) => {
   const id = c.req.param("id");
   let oid: import("mongodb").ObjectId;
   try {
@@ -1342,7 +1369,7 @@ router.post("/budget/amendments", async (c) => {
   return c.json({ message: "اصلاحیه بودجه با موفقیت ثبت شد", data: serialize(inserted as Record<string, unknown>) }, 201);
 });
 
-router.put("/budget/amendments/:id", async (c) => {
+router.post("/budget/amendments/:id", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }
@@ -1357,7 +1384,7 @@ router.put("/budget/amendments/:id", async (c) => {
   return c.json({ message: "اصلاحیه با موفقیت بروزرسانی شد", data: serialize(result as Record<string, unknown>) });
 });
 
-router.delete("/budget/amendments/:id", async (c) => {
+router.post("/budget/amendments/:id/delete", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }
@@ -1390,7 +1417,7 @@ router.post("/funding/requests", async (c) => {
   return c.json({ message: "درخواست تأمین اعتبار ثبت و گواهی صادر شد", data: serialize(inserted as Record<string, unknown>) }, 201);
 });
 
-router.put("/funding/requests/:id", async (c) => {
+router.post("/funding/requests/:id", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }
@@ -1405,7 +1432,7 @@ router.put("/funding/requests/:id", async (c) => {
   return c.json({ message: "درخواست تأمین اعتبار بروزرسانی شد", data: serialize(result as Record<string, unknown>) });
 });
 
-router.delete("/funding/requests/:id", async (c) => {
+router.post("/funding/requests/:id/delete", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }
@@ -1437,7 +1464,7 @@ router.post("/obligations", async (c) => {
   return c.json({ message: "تعهد مالی با موفقیت ایجاد شد", data: serialize(inserted as Record<string, unknown>) }, 201);
 });
 
-router.put("/obligations/:id", async (c) => {
+router.post("/obligations/:id", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }
@@ -1482,7 +1509,7 @@ router.post("/obligations/:id/release", async (c) => {
   return c.json({ message: "آزادسازی تعهد با موفقیت انجام شد", data: serialize(result as Record<string, unknown>) });
 });
 
-router.delete("/obligations/:id", async (c) => {
+router.post("/obligations/:id/delete", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }
@@ -1512,7 +1539,7 @@ router.post("/realizations", async (c) => {
   return c.json({ message: "تسجیل/تحقق با موفقیت ثبت شد", data: serialize(inserted as Record<string, unknown>) }, 201);
 });
 
-router.put("/realizations/:id", async (c) => {
+router.post("/realizations/:id", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }
@@ -1527,7 +1554,7 @@ router.put("/realizations/:id", async (c) => {
   return c.json({ message: "تسجیل با موفقیت ویرایش شد", data: serialize(result as Record<string, unknown>) });
 });
 
-router.delete("/realizations/:id", async (c) => {
+router.post("/realizations/:id/delete", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }
@@ -1971,9 +1998,9 @@ router.post("/receipts", async (c) => {
   const inserted = await getDb().collection("credit_receipts").findOne({ _id: result.insertedId });
   const authUser = getAuthUser(c);
 
-  // صدور اتوماتیک سند حسابداری دریافت اعتبارات در صورت درخواست یا تایید
+  // ایجاد سند حسابداری دریافت اعتبارات و ورود آن به چرخه تأیید (در صورت درخواست صدور)
   let journalDocNum = null;
-  if (body.issue_journal_voucher !== false || body.status === "confirmed") {
+  if (body.issue_journal_voucher !== false) {
     try {
       journalDocNum = `DOC-RCPT-${Date.now()}`;
       const isCapital = body.creditCategory === "capital" || body.credit_category === "capital";
@@ -2033,7 +2060,7 @@ router.post("/receipts", async (c) => {
         document_number: journalDocNum,
         document_type: "CREDIT_RECEIPT",
         fiscal_year: Number(body.fiscalYear || body.fiscal_year) || 1404,
-        status: "CONFIRMED",
+        ...buildInitialWorkflowFields({ createdBy: authUser.username, departmentId: departmentIdFromRequest(c, body.departmentId) }),
         document_date: body.receiptDate || new Date().toLocaleDateString("fa-IR"),
         description: `سند حسابداری دریافت اعتبارات ${catTitle} - ${typeTitle} - سال ${yearTitle} (${srcTitle}): ${body.description || receipt_number}`,
         receipt_id: result.insertedId.toHexString(),
@@ -2077,10 +2104,15 @@ router.post("/receipts", async (c) => {
     });
   } catch (_) {}
 
-  return c.json({ message: "دریافت اعتبار با موفقیت ثبت و سند حسابداری مربوطه صادر شد", data: serialize({ ...inserted, journal_document_number: journalDocNum } as Record<string, unknown>) }, 201);
+  return c.json({
+    message: journalDocNum
+      ? "دریافت اعتبار با موفقیت ثبت شد و سند حسابداری آن برای گردش تأیید ایجاد گردید."
+      : "دریافت اعتبار با موفقیت ثبت شد (بدون صدور سند).",
+    data: serialize({ ...inserted, journal_document_number: journalDocNum } as Record<string, unknown>)
+  }, 201);
 });
 
-router.put("/receipts/:id", async (c) => {
+router.post("/receipts/:id", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }
@@ -2095,7 +2127,7 @@ router.put("/receipts/:id", async (c) => {
   return c.json({ message: "دریافت اعتبار با موفقیت بروزرسانی شد", data: serialize(result as Record<string, unknown>) });
 });
 
-router.delete("/receipts/:id", async (c) => {
+router.post("/receipts/:id/delete", async (c) => {
   const id = c.req.param("id");
   let oid: ObjectId;
   try { oid = new ObjectId(id); } catch { return c.json({ message: "شناسه نامعتبر است" }, 400); }

@@ -4,7 +4,7 @@ import { ChevronLeft, LogOut, Landmark, Laptop, Search, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { BASIC_INFO_SUB, DOCUMENT_SETUP_TOP, TOP_NAV } from "@/config/navigation";
+import { BASIC_INFO_SUB, DOCUMENT_SETUP_TOP, TOP_NAV, filterMenuItemsByAccess } from "@/config/navigation";
 import UserSessionsModal from "./UserSessionsModal";
 
 const TimerCtx = createContext(null);
@@ -211,6 +211,11 @@ export default function Sidebar() {
   const [searchQuery, setSearchQuery] = useState("");
   const isAdminUser = user?.role === "admin" || user?.role === "مدیر سیستم" || user?.username?.toLowerCase() === "admin";
 
+  // ★ الزام افتا (مورد ۱۲): فقط گزینه‌هایی نمایش داده می‌شوند که کاربر مجاز به دیدن آن‌هاست.
+  const visibleTopNav = useMemo(() => filterMenuItemsByAccess(TOP_NAV, user), [user]);
+  const visibleBasicInfoSub = useMemo(() => filterMenuItemsByAccess(BASIC_INFO_SUB, user), [user]);
+  const visibleDocumentSetupTop = useMemo(() => filterMenuItemsByAccess(DOCUMENT_SETUP_TOP, user), [user]);
+
   const allSearchableNavItems = useMemo(() => {
     const results = [];
 
@@ -235,10 +240,10 @@ export default function Sidebar() {
       }
     }
 
-    traverse(DOCUMENT_SETUP_TOP, ["تنظیم اسناد"]);
-    traverse(BASIC_INFO_SUB, ["اطلاعات پایه"]);
+    traverse(visibleDocumentSetupTop, ["تنظیم اسناد"]);
+    traverse(visibleBasicInfoSub, ["اطلاعات پایه"]);
 
-    for (const group of TOP_NAV) {
+    for (const group of visibleTopNav) {
       if (group.subItems?.length) {
         traverse(group.subItems, [group.label]);
       } else if (group.to) {
@@ -258,7 +263,7 @@ export default function Sidebar() {
       }
     }
     return Array.from(uniqueMap.values());
-  }, []);
+  }, [visibleTopNav, visibleBasicInfoSub, visibleDocumentSetupTop]);
 
   const filteredResults = useMemo(() => {
     const query = normalizePersianText(searchQuery);
@@ -362,9 +367,9 @@ export default function Sidebar() {
             </div>
           ) : (
             <>
-              <SidebarItem num={1} label="تنظیم اسناد" to="/document-setup" subItems={DOCUMENT_SETUP_TOP} />
-              <SidebarItem num={2} label="اطلاعات پایه" to="/basic-info" subItems={BASIC_INFO_SUB} />
-              {TOP_NAV.map(({ to, label, num, subItems }) => (
+              <SidebarItem num={1} label="تنظیم اسناد" to="/document-setup" subItems={visibleDocumentSetupTop} />
+              <SidebarItem num={2} label="اطلاعات پایه" to="/basic-info" subItems={visibleBasicInfoSub} />
+              {visibleTopNav.map(({ to, label, num, subItems }) => (
                 <SidebarItem key={to} num={num} label={label} to={to} subItems={subItems ?? null} />
               ))}
             </>

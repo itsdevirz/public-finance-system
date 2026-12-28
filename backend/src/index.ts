@@ -1,12 +1,16 @@
 import { serve } from "@hono/node-server";
+import { createServer as createHttpServer } from "node:http";
+import { createServer as createHttpsServer } from "node:https";
+import { readFileSync, existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { Hono } from "hono";
-import { cors } from "hono/cors";
 import { compress } from "hono/compress";
 import { logger } from "hono/logger";
 import { bodyLimit } from "hono/body-limit";
 import crypto from "crypto";
 
-import { connectDb } from "./db/index.js";
+import { connectDb, getDb } from "./db/index.js";
 import { requireAuth } from "./middleware/requireAuth.js";
 import { securityHeaders } from "./middleware/securityHeaders.js";
 import { rateLimiter } from "./middleware/rateLimiter.js";
@@ -14,8 +18,11 @@ import { inputSanitizer } from "./middleware/inputSanitizer.js";
 import { csrfProtection } from "./middleware/csrfProtection.js";
 import { logAuditEvent, AFTA_LOG_EVENT_TYPES, startAuditLogAutoCleanupCron } from "./lib/auditLogger.js";
 import { validateSecureFailureState } from "./lib/securityPolicy.js";
+import { DEFAULT_SECURITY_POLICY, type TlsServerPolicy } from "./lib/securityPolicy.js";
+import { buildTlsServerOptions } from "./lib/tlsServerOptions.js";
 
 import authRouter from "./routes/auth.js";
+import deviceAuthRouter from "./routes/deviceAuth.js";
 import securitySettingsRouter from "./routes/securitySettings.js";
 import checksRouter from "./routes/checks.js";
 import contractsRouter from "./routes/contracts.js";
@@ -23,7 +30,6 @@ import creditsRouter from "./routes/credits.js";
 import documentsRouter from "./routes/documents.js";
 import ledgerRouter from "./routes/ledger.js";
 import pettyCashRouter from "./routes/petty_cash.js";
-import aiRouter from "./routes/ai.js";
 import personsRouter from "./routes/persons.js";
 import fiscalYearsRouter from "./routes/fiscalYears.js";
 import accountHeadsRouter from "./routes/accountHeads.js";
@@ -63,109 +69,33 @@ import { verifyToken } from "./lib/auth.js";
 
 const app = new Hono();
 
-const isOriginAllowed = (origin?: string | null): boolean => {
-  if (!origin) return false;
-
-  const envOrigins = process.env.ALLOWED_ORIGINS || process.env.CORS_ALLOWED_ORIGINS || process.env.FRONTEND_URL;
-  if (envOrigins) {
-    const parsed = envOrigins.split(",").map((o) => o.trim()).filter(Boolean);
-    if (parsed.includes(origin) || parsed.includes("*")) {
-      return true;
-    }
-  }
-
-  const defaultDevOrigins = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost:4173",
-    "http://127.0.0.1:4173",
-    "http://localhost:5000",
-    "http://127.0.0.1:5000",
-    "http://localhost:8000",
-    "http://127.0.0.1:8000",
-  ];
-
-  if (defaultDevOrigins.includes(origin)) {
-    return true;
-  }
-
-  // 🌟 پشتیبانی از شبکه آزمایشگاهی افتا و رنج‌های شبکه محلی (RFC1918) به‌ویژه 192.168.35.0/24
-  try {
-    const url = new URL(origin);
-    const host = url.hostname;
-    if (
-      host === "localhost" ||
-      host === "127.0.0.1" ||
-      host === "::1" ||
-      /^192\.168\.\d{1,3}\.\d{1,3}$/.test(host) ||
-      /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host) ||
-      /^172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/.test(host)
-    ) {
-      return true;
-    }
-  } catch (_) {}
-
-  return false;
-};
-
-// 🌟 Secure CORS - Strict Origin Allowlist
-app.use(
-  "*",
-  cors({
-    origin: (origin) => {
-      if (isOriginAllowed(origin)) {
-        return origin;
-      }
-      return null;
-    },
-    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowHeaders: [
-      "Content-Type",
-      "Authorization",
-      "X-Correlation-ID",
-      "X-CSRF-Token",
-      "X-Department-Id",
-      "X-User-Active",
-      "X-Timezone",
-      "X-Location",
-      "Accept",
-      "Origin",
-      "X-Requested-With"
-    ],
-    exposeHeaders: ["X-CSRF-Token", "X-Correlation-ID", "X-Department-Id"],
-    credentials: true,
-    maxAge: 86400,
-  })
-);
-
-// پاسخ سریع 204 No Content به درخواست‌های پیش‌پرواز OPTIONS با بررسی لایه مجاز
-app.options("*", (c) => {
-  const reqOrigin = c.req.header("Origin");
-  if (reqOrigin && isOriginAllowed(reqOrigin)) {
-    c.header("Access-Control-Allow-Origin", reqOrigin);
-    c.header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
-    c.header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Correlation-ID, X-CSRF-Token, X-Department-Id, X-User-Active, X-Timezone, X-Location, Accept, Origin, X-Requested-With");
-    c.header("Access-Control-Allow-Credentials", "true");
-  }
-  return c.body(null, 204);
-});
-
-// مسیر پایش سلامت ارتباط و تست CORS
-app.get("/api/health", (c) => {
-  return c.json({
-    status: "online",
-    timestamp: new Date().toISOString(),
-    cors: "ok",
-    message: "سرور حسابداری بخش عمومی فعال و در دسترس است"
-  });
-});
+// 🌟 الزام افتا (بند ۸): تنها متدهای GET و POST مجاز هستند.
+// محصول «هم‌مبدأ» (same-origin) کار می‌کند؛ فرانت‌اند مسیر /api را از همان مبدأ
+// به بک‌اند پروکسی می‌کند. بنابراین نیازی به CORS نیست و در نتیجه هیچ درخواست
+// پیش‌پرواز OPTIONS و هیچ سرآیند Access-Control-* صادر نمی‌شود. متدهای
+// PUT/PATCH/DELETE نیز به POST تبدیل شده‌اند و سرور فقط GET و POST را می‌پذیرد.
 
 // Global Middleware
 app.use("*", securityHeaders);
 app.use("*", compress());
 app.use("*", logger());
+
+// مسیر پایش سلامت ارتباط
+// 🌟 الزام افتا (مورد ۱۵): این مسیر «پس از» میان‌افزار امنیتی ثبت می‌شود تا هدرهای
+// امنیتی (از جمله Strict-Transport-Security) روی پاسخ آن نیز ارسال شوند.
+app.get("/api/health", (c) => {
+  const isTls =
+    c.req.url.startsWith("https://") ||
+    c.req.header("x-forwarded-proto") === "https";
+  return c.json({
+    status: "online",
+    timestamp: new Date().toISOString(),
+    cors: "ok",
+    tls: isTls,
+    protocols: ["TLSv1.2", "TLSv1.3"],
+    message: "سرور حسابداری بخش عمومی فعال و در دسترس است"
+  });
+});
 
 // Correlation ID & Request Lifecycle Logger (۱. شروع و اتمام توابع/درخواست‌ها)
 app.use("*", async (c, next) => {
@@ -193,7 +123,12 @@ app.use("*", async (c, next) => {
 
   function getReadablePathDescription(m: string, p: string): string {
     const pathLow = p.toLowerCase();
-    const methodUpper = m.toUpperCase();
+    let methodUpper = m.toUpperCase();
+
+    // 🌟 الزام افتا (بند ۸): متدهای PUT/PATCH/DELETE به POST تبدیل شده‌اند؛
+    // نوع واقعی عملیات از پسوند مسیر بازشناسی می‌شود تا توضیح لاگ دقیق بماند.
+    if (methodUpper === "POST" && pathLow.endsWith("/delete")) methodUpper = "DELETE";
+    if (methodUpper === "POST" && pathLow.endsWith("/update")) methodUpper = "PUT";
 
     if (methodUpper === "OPTIONS") return "ارتباط امن اولیه مرورگر (بررسی پروتکل امنیتی OPTIONS)";
 
@@ -443,7 +378,7 @@ app.get("/", (c) =>
 );
 
 // Rate Limiter for Login Endpoint (Max 10 requests per 1 min)
-app.use("/api/auth/login", rateLimiter({ windowMs: 60 * 1000, max: 10, message: "تلاش‌های مکرر برای ورود. لطفاً ۱ دقیقه دیگر دوباره امتحان کنید." }));
+app.use("/api/auth/login", rateLimiter({ windowMs: 60 * 1000, max: 10, message: "تعداد درخواست‌های ورود بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید." }));
 
 // General Rate Limiter for all API endpoints (Max 300 requests per 1 min)
 app.use("/api/*", rateLimiter({ windowMs: 60 * 1000, max: 300 }));
@@ -456,12 +391,12 @@ app.use("/api/*", csrfProtection);
 
 // Public Routes
 app.route("/api/auth", authRouter);
+app.route("/api/auth/device", deviceAuthRouter);
 
 // Protected Routes (Require Valid Auth & Active Session)
 app.use("/api/*", requireAuth);
 
 app.route("/api/security", securitySettingsRouter);
-app.route("/api/ai", aiRouter);
 app.route("/api/checks", checksRouter);
 app.route("/api/contracts", contractsRouter);
 app.route("/api/credits", creditsRouter);
@@ -503,13 +438,142 @@ app.route("/api/sanama", sanamaRouter);
 app.route("/api/payroll", treasuryPayroll60Router);
 app.route("/api/departments", departmentsRouter);
 
-connectDb().then(() => {
+connectDb().then(async () => {
   startAuditLogAutoCleanupCron();
   const port = Number(process.env.PORT) || 8000;
   const host = process.env.HOST || "0.0.0.0";
-  serve({ fetch: app.fetch, port, hostname: host }, () => {
-    console.log(`🚀 Server running securely on ${host}:${port} (Auto Log Retention & FPT_FLS.1.1 Secure Failure State Active)`);
-  });
+
+  // 🌟 الزام افتا (بند ۵ و رده ۳-۳): خواندن خط‌مشی امنیتی سیستم برای پیکربندی TLS.
+  let tlsServerPolicy: TlsServerPolicy = DEFAULT_SECURITY_POLICY.tlsServerPolicy!;
+  try {
+    const cfg = await getDb().collection("system_settings").findOne({ key: "security_policy" });
+    if (cfg?.value?.tlsServerPolicy) {
+      tlsServerPolicy = { ...DEFAULT_SECURITY_POLICY.tlsServerPolicy!, ...cfg.value.tlsServerPolicy };
+    }
+  } catch (_) { /* در نبود تنظیمات، از پیش‌فرض‌های امن استفاده می‌شود */ }
+
+  // گزینه‌های رمزنگاری خم‌بیضوی (ECDHE) و خم‌های NIST + حداقل TLS 1.2 + ترتیب رمز سرور
+  const tlsRuntime = buildTlsServerOptions(tlsServerPolicy);
+
+  // 🌟 پشتیبانی از HTTPS/TLS بومی بک‌اند.
+  //   • HTTPS_KEY_FILE + HTTPS_CERT_FILE (گواهی و کلید PEM)
+  //   • HTTPS_PFX_FILE (+ اختیاری HTTPS_PFX_PASSPHRASE) برای فایل PFX
+  //   • یا قرار دادن گواهی در مسیر پیش‌فرض backend/certs/server.pfx
+  // 🌟 مسیر گواهی «مستقل از پوشهٔ جاری» جست‌وجو می‌شود تا اجرا از هر مسیری
+  // (پوشهٔ backend، ریشهٔ مخزن یا خروجی build) TLS را به‌درستی فعال کند.
+  const keyFile = process.env.HTTPS_KEY_FILE;
+  const certFile = process.env.HTTPS_CERT_FILE;
+  const caFile = process.env.HTTPS_CA_FILE;
+  const moduleDir = path.dirname(fileURLToPath(import.meta.url));
+  const certCandidates = [
+    process.env.HTTPS_PFX_FILE,
+    path.resolve(process.cwd(), "certs", "server.pfx"),
+    path.resolve(moduleDir, "..", "certs", "server.pfx"),
+    path.resolve(moduleDir, "..", "..", "certs", "server.pfx"),
+    path.resolve(process.cwd(), "backend", "certs", "server.pfx"),
+  ].filter(Boolean) as string[];
+  const pfxFile = certCandidates.find((candidate) => existsSync(candidate));
+  const pfxPass = process.env.HTTPS_PFX_PASSPHRASE || "changeit";
+
+  // 🌟 مورد ۱۸: مسیر گواهی CA برای اعتبارسنجی گواهی کلاینت در ورود با گواهی دیجیتال (mTLS)
+  const clientCaCandidates = [
+    process.env.HTTPS_CLIENT_CA_FILE,
+    path.resolve(process.cwd(), "certs", "afta-ca.crt"),
+    path.resolve(moduleDir, "..", "certs", "afta-ca.crt"),
+    path.resolve(moduleDir, "..", "..", "certs", "afta-ca.crt"),
+    path.resolve(process.cwd(), "backend", "certs", "afta-ca.crt"),
+  ].filter(Boolean) as string[];
+  const clientCaFile = clientCaCandidates.find((candidate) => existsSync(candidate));
+
+  const hasPem = Boolean(keyFile && certFile && existsSync(keyFile) && existsSync(certFile));
+  const hasPfx = Boolean(pfxFile && existsSync(pfxFile));
+  const tlsEnabled = tlsServerPolicy.enable !== false && (hasPem || hasPfx);
+
+  const tlsMaterial: any = hasPfx
+    ? { pfx: readFileSync(pfxFile as string), ...(pfxPass ? { passphrase: pfxPass } : {}) }
+    : hasPem
+    ? {
+        key: readFileSync(keyFile as string),
+        cert: readFileSync(certFile as string),
+        ...(caFile && existsSync(caFile) ? { ca: readFileSync(caFile) } : {}),
+      }
+    : {};
+
+  const tlsServerOptions: any = tlsEnabled ? { ...tlsMaterial, ...tlsRuntime } : undefined;
+
+  const serveOptions: any = tlsEnabled
+    ? {
+        fetch: app.fetch,
+        port,
+        hostname: host,
+        createServer: createHttpsServer,
+        serverOptions: tlsServerOptions,
+      }
+    : {
+        fetch: app.fetch,
+        port,
+        hostname: host,
+        createServer: createHttpServer,
+      };
+
+  try {
+    serve(serveOptions, () => {
+      const scheme = tlsEnabled ? "https" : "http";
+      const tlsInfo = tlsEnabled
+        ? `TLS ON [TLSv1.2 + TLSv1.3 | curves ${tlsRuntime.ecdhCurve} | ECDHE+FS | server-cipher-order]`
+        : "TLS OFF";
+      console.log(`🚀 Server running securely on ${scheme}://${host}:${port} (${tlsInfo} | Auto Log Retention & FPT_FLS.1.1 Secure Failure State Active)`);
+      if (tlsEnabled) {
+        console.log(`🔐 الزام افتا بند ۷ برقرار است: این پورت TLS 1.2 و TLS 1.3 را ارائه می‌کند.`);
+      } else {
+        console.warn(
+          "⚠️  هشدار افتا (بند ۷): این پورت TLS ارائه نمی‌کند و روی HTTP است.\n" +
+          "   برای پشتیبانی از TLS 1.2/1.3 یک گواهی در backend/certs/server.pfx قرار دهید\n" +
+          "   (با scripts/make-dev-cert.ps1 بسازید) یا متغیرهای HTTPS_PFX_FILE / HTTPS_KEY_FILE+HTTPS_CERT_FILE را تنظیم کنید،\n" +
+          "   سپس سرویس را ری‌استارت کنید."
+        );
+      }
+    });
+
+    // 🌟 مورد ۱۸: پورت اختصاصی ورود با گواهی دیجیتال (mTLS).
+    // این پورت از مرورگر «گواهی کلاینت» می‌خواهد؛ پورت اصلی بدون درخواست گواهی می‌ماند
+    // تا در استفادهٔ روزمره مرورگر مدام درخواست گواهی نکند.
+    const certLoginPort = Number(process.env.CERT_LOGIN_PORT || 8443);
+    if (tlsEnabled && clientCaFile) {
+      try {
+        const mtlsServerOptions: any = {
+          ...tlsMaterial,
+          ...tlsRuntime,
+          requestCert: true,
+          rejectUnauthorized: false, // اعتبارسنجی در لایهٔ برنامه انجام می‌شود تا پیام خطای مناسب برگردد
+          ca: [readFileSync(clientCaFile as string)],
+        };
+        serve(
+          {
+            fetch: app.fetch,
+            port: certLoginPort,
+            hostname: host,
+            createServer: createHttpsServer,
+            serverOptions: mtlsServerOptions,
+          },
+          () => {
+            console.log(`🔐 پورت ورود با گواهی دیجیتال (mTLS) فعال است: https://${host}:${certLoginPort} (CA: ${clientCaFile})`);
+          }
+        );
+      } catch (mtlsErr: any) {
+        console.error(`⚠️  راه‌اندازی پورت ورود با گواهی (mTLS) ناموفق بود: ${mtlsErr?.message}`);
+      }
+    }
+  } catch (tlsErr: any) {
+    // 🌟 شکست امن (Fail Closed): در صورت خرابی گواهی/پیکربندی TLS، سرویس بالا نمی‌آید
+    // تا هرگز به‌صورت ناامن (HTTP) در دسترس قرار نگیرد.
+    console.error(
+      "❌ راه‌اندازی HTTPS/TLS ناموفق بود و سرویس به‌صورت امن متوقف شد.\n" +
+      "   گواهی (backend/certs/server.pfx یا متغیرهای HTTPS_*) و رمز عبور آن را بررسی کنید.\n" +
+      `   جزئیات: ${tlsErr?.message}`
+    );
+    process.exit(1);
+  }
 }).catch(async (err) => {
   console.error("Failed to connect to MongoDB (Hardware/Service Failure):", err);
   try {

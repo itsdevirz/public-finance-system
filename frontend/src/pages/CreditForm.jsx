@@ -361,7 +361,7 @@ function CreditModal({ mode, item, onClose, onSaved }) {
         fiscalYear: selectedFiscalYear,
       };
       if (!isAdd) {
-        await api.put(`/api/credits/definitions/${item._id}`, payload);
+        await api.post(`/api/credits/definitions/${item._id}`, payload);
       } else {
         await api.post("/api/credits/definitions", payload);
       }
@@ -812,7 +812,7 @@ export default function CreditForm() {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
-      await api.delete(`/api/credits/definitions/${deleteTarget._id}`);
+      await api.post(`/api/credits/definitions/${deleteTarget._id}` + "/delete");
       setCredits(prev => prev.filter(c => c._id !== deleteTarget._id));
       setDeleteTarget(null);
       showSuccess("اعتبار با موفقیت حذف شد.");

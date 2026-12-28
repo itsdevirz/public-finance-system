@@ -204,7 +204,7 @@ export default function BankForm() {
       };
 
       if (editingId) {
-        await api.put(`/api/bank-accounts/${editingId}`, payload);
+        await api.post(`/api/bank-accounts/${editingId}`, payload);
         setAlertMsg({ type: "success", text: "حساب بانکی با موفقیت ویرایش شد." });
         setEditingId(null);
       } else {
@@ -225,7 +225,7 @@ export default function BankForm() {
   const handleDelete = async (id) => {
     if (!confirm("آیا از حذف این حساب بانکی اطمینان دارید؟")) return;
     try {
-      await api.delete(`/api/bank-accounts/${id}`);
+      await api.post(`/api/bank-accounts/${id}` + "/delete");
       setAlertMsg({ type: "success", text: "حساب بانکی با موفقیت حذف شد." });
       fetchBankAccounts();
     } catch (err) {

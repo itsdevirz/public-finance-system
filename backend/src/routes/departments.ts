@@ -213,7 +213,7 @@ router.post("/", async (c) => {
 });
 
 // ─── PUT /api/departments/:id - ویرایش اداره ──────────────────────────────────
-router.put("/:id", async (c) => {
+router.post("/:id", async (c) => {
   try {
     const id = c.req.param("id");
     const body = await c.req.json();
@@ -286,7 +286,7 @@ router.put("/:id", async (c) => {
 });
 
 // ─── DELETE /api/departments/:id - حذف اداره ───────────────────────────────────
-router.delete("/:id", async (c) => {
+router.post("/:id/delete", async (c) => {
   try {
     const id = c.req.param("id");
     const db = getDb();

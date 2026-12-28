@@ -1,10 +1,11 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Save, Plus, Trash2, Printer, LogOut, CheckCircle2, Search, X, Undo2, Edit3
+  Save, Plus, Trash2, Printer, LogOut, CheckCircle2, Search, X, Undo2, Edit3, Upload, Paperclip
 } from "lucide-react";
 import { PageShell } from "@/components/layout/PageShell";
 import api from "@/api";
+import { validateAndLogFileUpload } from "@/lib/fileUploadLogger";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -105,10 +106,9 @@ const INITIAL_FORM = {
   supplement_id: "",
 
   // Documents Tab fields
-  attachments: [
-    { row_num: 1, name: "صورت_وضعیت_تایید_شده.pdf", type: "صورت وضعیت", size: "2.4 MB", date: "1403/05/01" },
-    { row_num: 2, name: "فیش_واریز_بانکی.jpg", type: "فیش واریز", size: "850 KB", date: "1403/05/10" }
-  ],
+  // 🌟 مورد ۷ (افتا): فهرست ضمایم از ابتدا خالی است؛ هر فایل باید واقعاً توسط
+  // کاربر بارگذاری شود (دیگر ردیف نمونه/شبیه‌سازی‌شده وجود ندارد).
+  attachments: [],
   related_vouchers: [],
 
   // History Tab fields
@@ -138,25 +138,52 @@ export default function ContractPaymentForm() {
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(false);
-  const [newAttachment, setNewAttachment] = useState({ name: "", type: "صورت وضعیت" });
+  const [newAttachment, setNewAttachment] = useState({ type: "صورت وضعیت" });
+  const attachmentInputRef = useRef(null);
 
-  const handleAddAttachment = () => {
-    if (!newAttachment.name) return;
-    const item = {
-      row_num: (form.attachments || []).length + 1,
-      name: newAttachment.name,
-      type: newAttachment.type,
-      size: "1.2 MB",
-      date: form.payment_date || "1403/05/15"
-    };
-    setForm(prev => ({
-      ...prev,
-      attachments: [...(prev.attachments || []), item]
-    }));
-    setNewAttachment({ name: "", type: "صورت وضعیت" });
+  // 🌟 مورد ۷ (افتا): بارگذاری واقعی فایل ضمیمه پرداخت قرارداد
+  // پسوند و حجم فایل اعتبارسنجی می‌شود و رویداد بارگذاری در ثبت‌نشان‌ها درج می‌گردد.
+  const handleAttachmentFileSelected = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      await validateAndLogFileUpload({
+        file,
+        operation: "ADD",
+        dataType: "1",
+        allowedExtensions: [".pdf", ".doc", ".docx", ".jpg", ".jpeg", ".png", ".xlsx", ".xls", ".txt"],
+        maxSizeMb: 10,
+        label: "فایل ضمیمه پرداخت قرارداد"
+      });
+
+      const content = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("خطا در خواندن فایل"));
+        reader.readAsDataURL(file);
+      });
+
+      const item = {
+        row_num: (form.attachments || []).length + 1,
+        name: file.name,
+        type: newAttachment.type,
+        size: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+        sizeBytes: file.size,
+        mimeType: file.type,
+        content,
+        date: form.payment_date || new Date().toLocaleDateString("fa-IR"),
+        uploadedAt: new Date().toISOString()
+      };
+
+      setForm(prev => ({ ...prev, attachments: [...(prev.attachments || []), item] }));
+    } catch (err) {
+      alert(err.message || "فایل انتخاب‌شده مجاز نیست.");
+    } finally {
+      if (e.target) e.target.value = "";
+    }
   };
 
-  const handleDeleteAttachment = (idx) => {
+  const handleDeleteAttachment = async (idx) => {
     setForm(prev => {
       const list = prev.attachments.filter((_, i) => i !== idx).map((item, i) => ({
         ...item,
@@ -457,7 +484,7 @@ export default function ContractPaymentForm() {
     try {
       if (selectedId) {
         // Edit mode
-        const res = await api.put(`/api/contract-payments/${selectedId}`, form);
+        const res = await api.post(`/api/contract-payments/${selectedId}`, form);
         if (res.data?.success) {
           alert("اطلاعات پرداخت با موفقیت بروزرسانی شد.");
           fetchPayments();
@@ -482,7 +509,7 @@ export default function ContractPaymentForm() {
     if (!confirm("آیا از حذف این پرداخت مطمئن هستید؟")) return;
 
     try {
-      const res = await api.delete(`/api/contract-payments/${selectedId}`);
+      const res = await api.post(`/api/contract-payments/${selectedId}` + "/delete");
       if (res.data?.success) {
         alert("پرداخت حذف شد.");
         fetchPayments();
@@ -498,7 +525,7 @@ export default function ContractPaymentForm() {
     if (!selectedId) return;
     try {
       const updated = { ...form, status: "تأیید شده" };
-      const res = await api.put(`/api/contract-payments/${selectedId}`, updated);
+      const res = await api.post(`/api/contract-payments/${selectedId}`, updated);
       if (res.data?.success) {
         setForm(updated);
         alert("وضعیت پرداخت به 'تأیید شده' تغییر یافت.");
@@ -550,10 +577,7 @@ export default function ContractPaymentForm() {
       other_additions: pay.other_additions || 0,
       vat_acceptable: pay.vat_acceptable || 0,
       supplement_id: pay.supplement_id || "",
-      attachments: pay.attachments || [
-        { row_num: 1, name: "صورت_وضعیت_تایید_شده.pdf", type: "صورت وضعیت", size: "2.4 MB", date: pay.payment_date || "1403/05/01" },
-        { row_num: 2, name: "فیش_واریز_بانکی.jpg", type: "فیش واریز", size: "850 KB", date: pay.payment_date || "1403/05/10" }
-      ],
+      attachments: pay.attachments || [],
       related_vouchers: pay.related_vouchers || (pay.voucher_number ? [
         { voucher_number: pay.voucher_number, voucher_date: pay.voucher_date || pay.payment_date, voucher_type: pay.voucher_type || "سند پرداخت", voucher_status: pay.voucher_status || "ثبت موقت", amount: pay.payable_amount || 0, description: pay.description || "بابت پرداخت صورت وضعیت" }
       ] : []),
@@ -1336,23 +1360,14 @@ export default function ContractPaymentForm() {
                     </div>
                   </div>
 
-                  {/* فرم شبیه‌ساز بارگذاری ضمیمه */}
+                  {/* 🌟 مورد ۷ (افتا): بارگذاری واقعی فایل ضمیمه */}
                   <div className="space-y-3 p-4 border rounded-lg bg-muted/10 h-fit">
-                    <h3 className="text-xs font-bold text-foreground">بارگذاری ضمیمه جدید (شبیه‌ساز)</h3>
+                    <h3 className="text-xs font-bold text-foreground">بارگذاری فایل ضمیمه</h3>
                     <div className="space-y-3">
-                      <Field label="نام فایل">
-                        <Input
-                          type="text"
-                          placeholder="مثال: check_receipt.jpg"
-                          value={newAttachment.name}
-                          onChange={(e) => setNewAttachment(prev => ({ ...prev, name: e.target.value }))}
-                          className="h-8 text-xs text-right"
-                        />
-                      </Field>
                       <Field label="نوع سند">
                         <select
                           value={newAttachment.type}
-                          onChange={(e) => setNewAttachment(prev => ({ ...prev, type: e.target.value }))}
+                          onChange={(e) => setNewAttachment({ type: e.target.value })}
                           className="h-8 w-full rounded border border-input bg-background px-2 text-xs"
                         >
                           <option value="صورت وضعیت">صورت وضعیت</option>
@@ -1362,15 +1377,29 @@ export default function ContractPaymentForm() {
                           <option value="سایر">سایر</option>
                         </select>
                       </Field>
+
+                      <input
+                        ref={attachmentInputRef}
+                        type="file"
+                        className="hidden"
+                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.xlsx,.xls,.txt"
+                        onChange={handleAttachmentFileSelected}
+                      />
+
                       <Button
                         type="button"
-                        onClick={handleAddAttachment}
+                        onClick={() => attachmentInputRef.current?.click()}
                         size="xs"
-                        className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs h-8"
+                        className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs h-8 gap-1"
                       >
-                        <Plus className="h-3.5 w-3.5 ml-1 inline" />
-                        افزودن به لیست ضمایم
+                        <Upload className="h-3.5 w-3.5" />
+                        انتخاب و بارگذاری فایل
                       </Button>
+
+                      <p className="text-[10px] text-muted-foreground leading-relaxed">
+                        پسوندهای مجاز: pdf، doc، docx، jpg، png، xlsx، xls، txt — حداکثر حجم ۱۰ مگابایت.
+                        هر بارگذاری در ثبت‌نشان‌های سامانه درج می‌شود.
+                      </p>
                     </div>
                   </div>
                 </div>

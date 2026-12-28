@@ -1,16 +1,17 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Landmark, Loader2, Sparkles, ShieldCheck, User, Lock, Eye, EyeOff, LogIn, LogOut, Fingerprint, Headset, PieChart, Layers, Globe, HelpCircle, FileQuestion, Headphones, CheckCircle2, X, KeyRound, Shield, ChevronDown, Building2 } from "lucide-react";
+import { Landmark, Loader2, Sparkles, ShieldCheck, User, Lock, Eye, EyeOff, LogIn, LogOut, Fingerprint, KeyRound, Headset, PieChart, Layers, Globe, HelpCircle, FileQuestion, Headphones, CheckCircle2, X, Shield, ChevronDown, Copy } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { logFailureOccurrence } from "@/lib/clientAuditLogger";
+import { getDeviceCode, getDeviceId, signWithDevice, activationProofMessage, loginSignatureMessage } from "@/lib/deviceKey";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import api, { checkBackendHealth } from "../api";
 
 export default function Login() {
-  const { login, user, loading: authLoading } = useAuth();
+  const { login, user, loading: authLoading, applySession } = useAuth();
   const navigate = useNavigate();
 
   // Form states
@@ -29,16 +30,22 @@ export default function Login() {
   // Interactive modals & UI states
   const [lang, setLang] = useState("fa");
   const [isLangDropdownOpen, setIsLangDropdownOpen] = useState(false);
-  const [activeModal, setActiveModal] = useState(null); // 'cert' | 'help' | 'faq' | 'support' | null
+  const [activeModal, setActiveModal] = useState(null); // 'cert' | 'device' | 'help' | 'faq' | 'support' | null
 
-  // Digital cert state simulation
-  const [selectedCert, setSelectedCert] = useState("admin_cert");
-  const [certPin, setCertPin] = useState("");
-  const [certLoading, setCertLoading] = useState(false);
+  // 🌟 مورد ۱۸ (کلید دستگاه): حالت‌های فعال‌سازی و ورود با کلید دستگاه
+  const [deviceCode, setDeviceCode] = useState("");
+  const [activatorInput, setActivatorInput] = useState("");
+  const [deviceLoading, setDeviceLoading] = useState(false);
+  const [deviceError, setDeviceError] = useState("");
+  const [deviceSuccess, setDeviceSuccess] = useState("");
+  const [deviceCopied, setDeviceCopied] = useState(false);
 
   // Redirect if logged in
+  // اگر نشست به صورت سیستمی (عدم فعالیت یا ابطال توسط مدیر) پایان یافته باشد،
+  // کاربر نباید بی‌سروصدا دوباره به سامانه هدایت شود و باید فرم ورود را ببیند.
   useEffect(() => {
-    if (!authLoading && user) {
+    const sessionEnded = sessionStorage.getItem("sessionEnded");
+    if (!authLoading && user && !sessionEnded) {
       navigate("/", { replace: true });
     }
   }, [user, authLoading, navigate]);
@@ -59,6 +66,27 @@ export default function Login() {
         setCheckingSetup(false);
       });
   }, []);
+
+  // 🌟 مورد ۱۸: نمایش خطای ورود با گواهی دیجیتال (برگشتی از پورت mTLS)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const certError = params.get("certError");
+    if (certError) {
+      setError(certError);
+      params.delete("certError");
+      const clean = window.location.pathname + (params.toString() ? `?${params.toString()}` : "");
+      window.history.replaceState({}, "", clean);
+    }
+  }, []);
+
+  // 🌟 مورد ۱۸: آدرس ورود با گواهی دیجیتال (پورت اختصاصی mTLS)
+  const certLoginUrl = (() => {
+    const explicit = import.meta.env.VITE_CERT_LOGIN_URL;
+    if (explicit) return explicit;
+    if (typeof window === "undefined") return "";
+    const redirect = encodeURIComponent(`${window.location.origin}/`);
+    return `https://${window.location.hostname}:8443/api/auth/cert-login?redirect=${redirect}`;
+  })();
 
   async function handleSubmit(e, forceEvict = false) {
     if (e) e.preventDefault();
@@ -101,17 +129,68 @@ export default function Login() {
     }
   }
 
-  // Handle simulated digital cert login
-  async function handleCertLogin(e) {
-    e.preventDefault();
-    setCertLoading(true);
-    setError("");
+  // 🌟 مورد ۱۸ (کلید دستگاه): باز کردن پنجرهٔ ورود/فعال‌سازی با کلید دستگاه
+  async function openDeviceModal() {
+    setActiveModal("device");
+    setDeviceError("");
+    setDeviceSuccess("");
+    setActivatorInput("");
+    setDeviceCopied(false);
     try {
-      const certErrMsg = "سرویس احراز هویت با گواهی دیجیتال (توکن سخت‌افزاری) در حال حاضر فعال نمی‌باشد.";
-      setError(certErrMsg);
-      setActiveModal(null);
+      const code = await getDeviceCode();
+      setDeviceCode(code);
+    } catch (_) {
+      setDeviceError("خطا در ساخت کلید دستگاه روی این مرورگر.");
+    }
+  }
+
+  async function handleCopyDeviceCode() {
+    try {
+      await navigator.clipboard.writeText(deviceCode);
+      setDeviceCopied(true);
+      setTimeout(() => setDeviceCopied(false), 1500);
+    } catch (_) {
+      setDeviceError("کپی خودکار ممکن نشد؛ کد را دستی انتخاب و کپی کنید.");
+    }
+  }
+
+  async function handleActivateDevice() {
+    setDeviceError("");
+    setDeviceSuccess("");
+    const code = activatorInput.trim();
+    if (!code) {
+      setDeviceError("کد فعال‌ساز را وارد کنید.");
+      return;
+    }
+    setDeviceLoading(true);
+    try {
+      const proof = await signWithDevice(activationProofMessage(code));
+      const res = await api.post("/api/auth/device/activate", { activatorCode: code, proof });
+      setDeviceSuccess(res.data?.message || "دستگاه با موفقیت فعال شد.");
+    } catch (e) {
+      setDeviceError(e?.response?.data?.message || "فعال‌سازی ناموفق بود.");
     } finally {
-      setCertLoading(false);
+      setDeviceLoading(false);
+    }
+  }
+
+  async function handleDeviceLogin() {
+    setDeviceError("");
+    setDeviceSuccess("");
+    setDeviceLoading(true);
+    try {
+      const deviceId = await getDeviceId();
+      const ch = await api.post("/api/auth/device/challenge", { deviceId });
+      const nonce = ch.data?.nonce;
+      if (!nonce) throw new Error("no-nonce");
+      const signature = await signWithDevice(loginSignatureMessage(deviceId, nonce));
+      const res = await api.post("/api/auth/device/login", { deviceId, nonce, signature });
+      if (applySession && res.data?.user) applySession(res.data.user);
+      navigate("/", { replace: true });
+    } catch (e) {
+      setDeviceError(e?.response?.data?.message || "ورود ناموفق بود. اگر دستگاه فعال نیست، ابتدا آن را فعال کنید.");
+    } finally {
+      setDeviceLoading(false);
     }
   }
 
@@ -444,20 +523,29 @@ export default function Login() {
                 </div>
               </form>
 
-              {/* Divider Or */}
+              {/* 🌟 مورد ۱۸: ورود با گواهی دیجیتال (mTLS) — گواهی کلاینت روی پورت اختصاصی */}
               <div className="relative flex items-center justify-center my-4">
                 <div className="border-t border-slate-200 w-full" />
                 <span className="bg-white px-3 text-xs font-bold text-slate-400 absolute">یا</span>
               </div>
 
-              {/* Digital Certificate Login Secondary Button */}
               <button
                 type="button"
-                onClick={() => setActiveModal("cert")}
+                onClick={() => { window.location.href = certLoginUrl; }}
                 className="w-full h-12 rounded-xl border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm shadow-sm transition-all duration-200 flex items-center justify-center gap-2.5 group"
               >
                 <Fingerprint className="w-5 h-5 text-[#094843] group-hover:scale-110 transition-transform duration-200" />
-                <span>ورود با گواهی دیجیتال</span>
+                <span>ورود با گواهی دیجیتال (توکن)</span>
+              </button>
+
+              {/* 🌟 مورد ۱۸: ورود/فعال‌سازی با «کلید دستگاه» */}
+              <button
+                type="button"
+                onClick={openDeviceModal}
+                className="w-full h-12 mt-2 rounded-xl border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm shadow-sm transition-all duration-200 flex items-center justify-center gap-2.5 group"
+              >
+                <KeyRound className="w-5 h-5 text-[#094843] group-hover:scale-110 transition-transform duration-200" />
+                <span>ورود با کلید دستگاه</span>
               </button>
 
             </div>
@@ -505,8 +593,8 @@ export default function Login() {
 
       {/* INTERACTIVE MODALS */}
       <AnimatePresence>
-        {/* Digital Certificate Modal */}
-        {activeModal === "cert" && (
+        {/* 🌟 مورد ۱۸: مودال ورود/فعال‌سازی با کلید دستگاه */}
+        {activeModal === "device" && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -517,7 +605,7 @@ export default function Login() {
               initial={{ scale: 0.95, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 20 }}
-              className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-slate-100 text-right space-y-5"
+              className="bg-white rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl border border-slate-100 text-right space-y-4 max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                 <div className="flex items-center gap-2.5">
@@ -525,8 +613,8 @@ export default function Login() {
                     <KeyRound className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-slate-800">ورود با گواهی دیجیتال (توکن)</h3>
-                    <p className="text-xs text-slate-400">انتخاب گواهی دیجیتال احراز هویت</p>
+                    <h3 className="text-base font-bold text-slate-800">ورود با کلید دستگاه</h3>
+                    <p className="text-xs text-slate-400">فعال‌سازی یک‌بارهٔ همین دستگاه، سپس ورود بدون رمز</p>
                   </div>
                 </div>
                 <button
@@ -537,81 +625,61 @@ export default function Login() {
                 </button>
               </div>
 
-              <form onSubmit={handleCertLogin} className="space-y-4">
-                <div className="space-y-2">
-                  <Label className="text-xs font-bold text-slate-700">انتخاب توکن / گواهی شناسایی:</Label>
-                  <div className="space-y-2">
-                    <label
-                      onClick={() => setSelectedCert("admin_cert")}
-                      className={`flex items-center justify-between p-3.5 rounded-2xl border cursor-pointer transition-all ${selectedCert === "admin_cert" ? "border-emerald-600 bg-emerald-50/60 text-emerald-950 font-bold" : "border-slate-200 text-slate-600"}`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <Building2 className="w-4 h-4 text-emerald-600" />
-                        <span className="text-xs">گواهی ریشه کشوری (مدیر مالی بخش عمومی)</span>
-                      </div>
-                      <input
-                        type="radio"
-                        name="cert"
-                        checked={selectedCert === "admin_cert"}
-                        onChange={() => setSelectedCert("admin_cert")}
-                        className="accent-emerald-600"
-                      />
-                    </label>
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-slate-700">۱) این «کد دستگاه» را برای پشتیبانی بفرستید تا «کد فعال‌ساز» بگیرید:</p>
+                <textarea
+                  readOnly
+                  value={deviceCode}
+                  dir="ltr"
+                  rows={3}
+                  className="w-full text-[11px] font-mono rounded-xl border border-slate-200 p-2 bg-slate-50 break-all resize-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleCopyDeviceCode}
+                  className="text-[11px] font-bold text-[#094843] flex items-center gap-1 hover:opacity-80"
+                >
+                  <Copy className="w-3.5 h-3.5" /> {deviceCopied ? "کپی شد" : "کپی کد دستگاه"}
+                </button>
+              </div>
 
-                    <label
-                      onClick={() => setSelectedCert("pars_token")}
-                      className={`flex items-center justify-between p-3.5 rounded-2xl border cursor-pointer transition-all ${selectedCert === "pars_token" ? "border-emerald-600 bg-emerald-50/60 text-emerald-950 font-bold" : "border-slate-200 text-slate-600"}`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <Fingerprint className="w-4 h-4 text-emerald-600" />
-                        <span className="text-xs">توکن سخت‌افزاری پارس (امضای امین)</span>
-                      </div>
-                      <input
-                        type="radio"
-                        name="cert"
-                        checked={selectedCert === "pars_token"}
-                        onChange={() => setSelectedCert("pars_token")}
-                        className="accent-emerald-600"
-                      />
-                    </label>
-                  </div>
-                </div>
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-slate-700">۲) «کد فعال‌ساز» دریافتی را اینجا وارد کنید:</p>
+                <Input
+                  value={activatorInput}
+                  onChange={(e) => setActivatorInput(e.target.value)}
+                  dir="ltr"
+                  placeholder="کد فعال‌ساز"
+                  className="h-10 text-xs font-mono rounded-xl border-slate-200"
+                />
+                <Button
+                  type="button"
+                  onClick={handleActivateDevice}
+                  disabled={deviceLoading}
+                  className="h-10 rounded-xl bg-[#094843] hover:bg-[#063b36] text-white font-bold text-xs w-full"
+                >
+                  {deviceLoading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : "فعال‌سازی دستگاه"}
+                </Button>
+              </div>
 
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700">پین کد توکن (PIN):</Label>
-                  <Input
-                    type="password"
-                    value={certPin}
-                    onChange={(e) => setCertPin(e.target.value)}
-                    placeholder="••••"
-                    maxLength={8}
-                    dir="ltr"
-                    className="h-11 text-center font-mono rounded-xl border-slate-200"
-                  />
-                </div>
+              {deviceError && (
+                <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive leading-relaxed">{deviceError}</div>
+              )}
+              {deviceSuccess && (
+                <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">✓ {deviceSuccess}</div>
+              )}
 
-                <div className="pt-2 flex gap-3">
-                  <Button
-                    type="submit"
-                    disabled={certLoading}
-                    className="flex-1 h-11 rounded-xl bg-[#094843] hover:bg-[#063b36] text-white font-bold text-xs"
-                  >
-                    {certLoading ? (
-                      <Loader2 className="w-4 h-4 animate-spin mx-auto" />
-                    ) : (
-                      "تایید و ورود با گواهی"
-                    )}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setActiveModal(null)}
-                    className="h-11 rounded-xl border-slate-200 text-xs font-bold"
-                  >
-                    انصراف
-                  </Button>
-                </div>
-              </form>
+              <div className="pt-2 border-t border-slate-100 space-y-2">
+                <p className="text-xs font-bold text-slate-700">۳) پس از فعال‌سازی، با کلید همین دستگاه وارد شوید:</p>
+                <Button
+                  type="button"
+                  onClick={handleDeviceLogin}
+                  disabled={deviceLoading}
+                  className="w-full h-11 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs"
+                >
+                  {deviceLoading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : "ورود با کلید دستگاه"}
+                </Button>
+              </div>
             </motion.div>
           </motion.div>
         )}
@@ -660,7 +728,6 @@ export default function Login() {
                     <p className="font-semibold text-slate-800">راهنمای ورود به سیستم:</p>
                     <ul className="list-disc list-inside space-y-1.5 text-slate-600">
                       <li>جهت ورود، نام کاربری و رمز عبور تخصیص داده شده توسط راهبر سیستم را وارد کنید.</li>
-                      <li>در صورت استفاده از توکن امنیتی، آن را به پورت USB متصل کرده و دکمه "ورود با گواهی دیجیتال" را بفشارید.</li>
                       <li>جهت امنیت بیشتر، حتماً پس از اتمام کار از حساب کاربری خود خارج (Logout) شوید.</li>
                     </ul>
                   </>

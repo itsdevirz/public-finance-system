@@ -608,7 +608,7 @@ export default function PaymentTypes() {
         await api.post("/api/payment-types", form);
         setToast({ msg: "نوع پرداخت با موفقیت ایجاد شد", type: "success" });
       } else {
-        await api.put(`/api/payment-types/${selectedId}`, form);
+        await api.post(`/api/payment-types/${selectedId}`, form);
         setToast({ msg: "تغییرات با موفقیت ذخیره شد", type: "success" });
       }
       handleCancel();
@@ -623,7 +623,7 @@ export default function PaymentTypes() {
   // ─── تغییر وضعیت ────────────────────────────────────────────────────────────
   const handleToggle = async (item) => {
     try {
-      await api.patch(`/api/payment-types/${item._id}/toggle`);
+      await api.post(`/api/payment-types/${item._id}/toggle`);
       setToast({ msg: `وضعیت "${item.title}" تغییر کرد`, type: "success" });
       await loadTypes();
       if (selectedId === item._id) {
@@ -639,7 +639,7 @@ export default function PaymentTypes() {
   const handleDelete = async () => {
     if (!deleteConfirm) return;
     try {
-      const res = await api.delete(`/api/payment-types/${deleteConfirm._id}`);
+      const res = await api.post(`/api/payment-types/${deleteConfirm._id}` + "/delete");
       const msg = res.data?.message ?? "عملیات انجام شد";
       setToast({ msg, type: "success" });
       if (selectedId === deleteConfirm._id) handleCancel();

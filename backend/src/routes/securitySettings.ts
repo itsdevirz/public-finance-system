@@ -30,7 +30,7 @@ router.get("/policy", async (c) => {
 });
 
 // PUT /api/security/policy - Update security policy (Admin only)
-router.put("/policy", requireRole(["admin"]), async (c) => {
+router.post("/policy", requireRole(["admin"]), async (c) => {
   const payload = (c.get as any)("jwtPayload");
   try {
     const body = await c.req.json();
@@ -45,26 +45,11 @@ router.put("/policy", requireRole(["admin"]), async (c) => {
     const existingVal = existingConfig?.value || DEFAULT_SECURITY_POLICY;
 
     const newPolicy = {
-      passwordPolicy: {
-        minLength: Number(body.passwordPolicy?.minLength) || 8,
-        requireUppercase: true,
-        requireLowercase: true,
-        requireNumbers: true,
-        requireSpecialChars: true,
-      },
-      lockoutPolicy: {
-        maxFailedAttempts: maxFailedAttempts > 0 ? maxFailedAttempts : 5,
-        lockoutDurationMinutes: Math.max(1, Number(body.lockoutPolicy?.lockoutDurationMinutes) || 15),
-        enableIpLockout: body.lockoutPolicy?.enableIpLockout !== false,
-        maxIpFailedAttempts: Math.max(1, Number(body.lockoutPolicy?.maxIpFailedAttempts) || 10),
-        ipLockoutDurationMinutes: Math.max(1, Number(body.lockoutPolicy?.ipLockoutDurationMinutes) || 30),
-        ipRateLimitWindowMinutes: Math.max(1, Number(body.lockoutPolicy?.ipRateLimitWindowMinutes) || 5),
-      },
-      sessionPolicy: {
-        tokenExpiresInHours: Math.max(1, Number(body.sessionPolicy?.tokenExpiresInHours) || 8),
-        maxConcurrentSessions: Math.max(1, Number(body.sessionPolicy?.maxConcurrentSessions) || 1),
-        idleTimeoutMinutes: Math.max(1, Number(body.sessionPolicy?.idleTimeoutMinutes) || 30),
-      },
+      // 🌟 الزام افتا (بند ۲۲): مقادیر حساس امنیتی «ثابت و پیش‌فرض» هستند و از طریق
+      // رابط کاربری قابل تغییر نیستند؛ هر مقدار ارسالی برای این بخش‌ها نادیده گرفته می‌شود.
+      passwordPolicy: { ...DEFAULT_SECURITY_POLICY.passwordPolicy },
+      lockoutPolicy: { ...DEFAULT_SECURITY_POLICY.lockoutPolicy },
+      sessionPolicy: { ...DEFAULT_SECURITY_POLICY.sessionPolicy },
       functionBehaviorPolicy: body.functionBehaviorPolicy || existingVal.functionBehaviorPolicy || DEFAULT_SECURITY_POLICY.functionBehaviorPolicy,
       securityFunctionsManagementPolicy: body.securityFunctionsManagementPolicy || existingVal.securityFunctionsManagementPolicy || DEFAULT_SECURITY_POLICY.securityFunctionsManagementPolicy,
       authSecurityAttributesPolicy: body.authSecurityAttributesPolicy || existingVal.authSecurityAttributesPolicy || DEFAULT_SECURITY_POLICY.authSecurityAttributesPolicy,
@@ -296,6 +281,36 @@ router.put("/policy", requireRole(["admin"]), async (c) => {
           aftaClause: "5-2-4",
           oldVal: oldAllowedAdminIps,
           newVal: newAllowedAdminIps
+        }
+      });
+    }
+
+    // ۵.۱ ثبت‌نشان تغییر لیست IP و پورت‌های مجاز برقراری نشست (بند ۷ جدول ۸-۲ افتا / مورد ۱۸)
+    const oldPrevention: any = existingVal.sessionEstablishmentPreventionPolicy || {};
+    const newPrevention: any = newPolicy.sessionEstablishmentPreventionPolicy || {};
+    const oldAllowedIps = Array.isArray(oldPrevention.allowedIpRanges) ? oldPrevention.allowedIpRanges.join(", ") : "";
+    const newAllowedIps = Array.isArray(newPrevention.allowedIpRanges) ? newPrevention.allowedIpRanges.join(", ") : "";
+    const oldAllowedPorts = Array.isArray(oldPrevention.allowedPorts) ? oldPrevention.allowedPorts.join(", ") : "";
+    const newAllowedPorts = Array.isArray(newPrevention.allowedPorts) ? newPrevention.allowedPorts.join(", ") : "";
+    if (oldAllowedIps !== newAllowedIps || oldAllowedPorts !== newAllowedPorts) {
+      await logAuditEvent({
+        userId: payload.sub,
+        username: currentAdminUsername,
+        userRole: currentAdminRole === "admin" ? "مدیر" : currentAdminRole,
+        action: `تغییر لیست مجاز برقراری نشست — IPهای مجاز: [${newAllowedIps || "خالی"}] و پورت‌های مجاز: [${newAllowedPorts || "خالی"}]`,
+        eventType: AFTA_LOG_EVENT_TYPES.SESSION_ESTABLISHMENT_ATTEMPT,
+        resource: "session_establishment_prevention_policy",
+        result: "SUCCESS",
+        ip: clientIp,
+        userAgent: c.req.header("user-agent"),
+        details: {
+          tableName: "خط‌مشی ممانعت از ایجاد نشست بر اساس پارامترها",
+          operation: "ویرایش",
+          aftaClause: "8-2-7",
+          oldAllowedIps,
+          newAllowedIps,
+          oldAllowedPorts,
+          newAllowedPorts
         }
       });
     }
@@ -862,7 +877,7 @@ const AUDIT_CONFIG_LABELS: Record<string, string> = {
 };
 
 // GET /api/security/audit-config - Read logging config (AFTA Item 4)
-router.get("/audit-config", async (c) => {
+router.get("/audit-config", requireRole(["admin"]), async (c) => {
   try {
     const db = getDb();
     const doc = await db.collection("system_settings").findOne({ key: "audit_config" });
@@ -874,7 +889,7 @@ router.get("/audit-config", async (c) => {
 });
 
 // POST /api/security/audit-config - Update logging config & log audit event (AFTA Item 4)
-router.post("/audit-config", async (c) => {
+router.post("/audit-config", requireRole(["admin"]), async (c) => {
   const payload = (c.get as any)("jwtPayload");
   try {
     const newConfig = await c.req.json();
@@ -1068,6 +1083,48 @@ router.post("/validate-user-data", async (c) => {
   });
 });
 
+// POST /api/security/log-download — 🌟 الزام افتا (بند ۱۵): ثبت‌نشان دریافت خروجی PDF/CSV
+// هر بار که کاربر خروجی PDF یا CSV یا اکسل می‌گیرد، این رویداد در ثبت‌نشان‌ها درج می‌شود.
+router.post("/log-download", async (c) => {
+  try {
+    const payload = (c.get as any)("jwtPayload");
+    const userRole = payload?.role || "حسابدار";
+    const body = await c.req.json().catch(() => ({}));
+
+    const format = String(body.format || "CSV").toUpperCase();
+    const reportName = String(body.reportName || "گزارش").slice(0, 200);
+    const recordCount = Number(body.recordCount) || 0;
+    const fileName = String(body.fileName || `${reportName}.${format.toLowerCase()}`).slice(0, 200);
+
+    await logAuditEvent({
+      userId: payload?.sub,
+      username: payload?.username,
+      userFullName: payload?.fullName || payload?.username,
+      userRole,
+      action: `دریافت خروجی ${format} گزارش «${reportName}» با ${recordCount} رکورد توسط کاربر '${payload?.username || "ناشناس"}'`,
+      eventType: AFTA_LOG_EVENT_TYPES.DATA_EXPORT_ATTEMPT,
+      resource: "/api/security/log-download",
+      method: "POST",
+      result: "SUCCESS",
+      ip: extractClientIp(c),
+      userAgent: c.req.header("user-agent"),
+      details: {
+        aftaClause: "دریافت اطلاعات از محصول (PDF/CSV)",
+        exportType: format,
+        reportName,
+        fileName,
+        recordCount,
+        requestType: "دریافت خروجی",
+        requestResult: "موفق"
+      }
+    });
+
+    return c.json({ success: true, message: "دریافت خروجی ثبت‌نشان شد." });
+  } catch (error: any) {
+    return c.json({ success: false, message: error.message }, 500);
+  }
+});
+
 // POST /api/security/validate-egress - Validate data egress and export policy (AFTA Items 8 & 9)
 router.post("/validate-egress", async (c) => {
   try {
@@ -1155,7 +1212,7 @@ router.get("/entity-policies", async (c) => {
 });
 
 // PUT /api/security/entity-policies - Update active entity access control policies (Admin only)
-router.put("/entity-policies", requireRole(["admin"]), async (c) => {
+router.post("/entity-policies", requireRole(["admin"]), async (c) => {
   const payload = (c.get as any)("jwtPayload");
   try {
     const body = await c.req.json();
@@ -1202,7 +1259,7 @@ router.put("/entity-policies", requireRole(["admin"]), async (c) => {
 });
 
 // GET /api/security/audit-logs - Advanced audit log retrieval (Admin or Authorized users)
-router.get("/audit-logs", async (c) => {
+router.get("/audit-logs", requireRole(["admin"]), async (c) => {
   const payload = (c.get as any)("jwtPayload");
   if (!payload) {
     return c.json({ success: false, message: "احراز هویت الزامی است" }, 401);
@@ -1741,7 +1798,7 @@ router.get("/audit-logs/verify-integrity", requireRole(["admin"]), async (c) => 
 });
 
 // GET /api/security/active-sessions - List active user sessions (Admin gets all, regular user gets own)
-router.get("/active-sessions", async (c) => {
+router.get("/active-sessions", requireRole(["admin"]), async (c) => {
   try {
     const payload = (c.get as any)("jwtPayload");
     const db = getDb();
@@ -1756,7 +1813,7 @@ router.get("/active-sessions", async (c) => {
 });
 
 // POST /api/security/revoke-session - Revoke session / token (Admin or Session Initiator User)
-router.post("/revoke-session", async (c) => {
+router.post("/revoke-session", requireRole(["admin"]), async (c) => {
   try {
     const payload = (c.get as any)("jwtPayload");
     const { token, sessionId } = await c.req.json();
@@ -1894,7 +1951,7 @@ router.post("/notifications/mark-read", requireRole(["admin"]), async (c) => {
 });
 
 // GET /api/security/audit-logs/stats - آمار لحظه‌ای حافظه ثبت‌نشان‌ها و حد آستانه
-router.get("/audit-logs/stats", async (c) => {
+router.get("/audit-logs/stats", requireRole(["admin"]), async (c) => {
   try {
     const db = getDb();
     const totalCount = await db.collection("audit_logs").countDocuments();

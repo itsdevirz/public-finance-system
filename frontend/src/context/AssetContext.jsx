@@ -123,7 +123,7 @@ export function AssetProvider({ children }) {
 
   async function updateAsset(asset) {
     try {
-      const res = await api.put(`/api/inventory/assets/${asset.id || asset._id}`, asset);
+      const res = await api.post(`/api/inventory/assets/${asset.id || asset._id}`, asset);
       if (res.data?.success) {
         setAssets((prev) => prev.map((a) => (a.id === asset.id || a._id === asset._id ? { ...a, ...asset } : a)));
       }
@@ -134,7 +134,7 @@ export function AssetProvider({ children }) {
 
   async function deleteAsset(id) {
     try {
-      const res = await api.delete(`/api/inventory/assets/${id}`);
+      const res = await api.post(`/api/inventory/assets/${id}` + "/delete");
       if (res.data?.success) {
         setAssets((prev) => prev.filter((a) => a.id !== id && a._id !== id));
       }
@@ -159,7 +159,7 @@ export function AssetProvider({ children }) {
   async function updateConfig(name, item) {
     try {
       const id = item.id || item._id;
-      const res = await api.put(`/api/inventory/${name}/${id}`, item);
+      const res = await api.post(`/api/inventory/${name}/${id}`, item);
       if (res.data?.success) {
         await refreshAllConfigs();
         return res.data.data;
@@ -171,7 +171,7 @@ export function AssetProvider({ children }) {
 
   async function deleteConfig(name, id) {
     try {
-      const res = await api.delete(`/api/inventory/${name}/${id}`);
+      const res = await api.post(`/api/inventory/${name}/${id}` + "/delete");
       if (res.data?.success) {
         await refreshAllConfigs();
         return true;
@@ -214,4 +214,14 @@ export function useAssets() {
     };
   }
   return ctx;
+}
+
+/**
+ * Read asset data from the context WITHOUT triggering a load.
+ * Used by providers that only need to react to asset changes (such as
+ * InventoryContext) so that merely mounting them does not fetch the whole
+ * asset dataset on every app load.
+ */
+export function useAssetsData() {
+  return useContext(AssetContext);
 }

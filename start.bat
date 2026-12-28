@@ -13,8 +13,10 @@ timeout /t 2 /nobreak >nul
 start "Frontend - Public Finance" cmd /k "cd /d "%~dp0frontend" && npm run dev"
 
 echo Both servers are starting...
-echo  Backend:  http://localhost:8000
-echo  Frontend: http://localhost:5173
+echo  Backend:  https://localhost:8000  (HTTPS/TLS - ECDHE, NIST curves)
+echo  Frontend: https://localhost:5173  (open this address in the browser)
 echo.
+echo NOTE: with a self-signed certificate the browser shows a warning once;
+echo       choose "Advanced" then "Proceed" to continue.
 echo Close the opened terminal windows to stop the servers.
 pause

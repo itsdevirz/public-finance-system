@@ -14,7 +14,6 @@ import {
 import { cn } from "@/lib/utils";
 import api from "@/api";
 import { printTable } from "@/lib/printUtils";
-import * as XLSX from "xlsx";
 
 // ─── توابع کمکی تبدیل اعداد و مبالغ به فارسی و حروف ─────────────────────────────
 function fmtNum(n) {
@@ -370,11 +369,11 @@ export default function AllocationModule() {
       };
 
       if (editingAllocId) {
-        await api.put(`/api/credits/allocations/${editingAllocId}`, payload);
+        await api.post(`/api/credits/allocations/${editingAllocId}`, payload);
         setAlertMsg({ type: "success", text: "تخصیص اعتبار و سند مربوطه با موفقیت ویرایش شد." });
       } else {
         await api.post("/api/credits/allocations", payload);
-        setAlertMsg({ type: "success", text: "تخصیص اعتبار با موفقیت صادر و سند حسابداری مربوطه صادر گردید." });
+        setAlertMsg({ type: "success", text: "تخصیص اعتبار ثبت شد و سند حسابداری آن برای گردش تأیید ایجاد گردید." });
       }
 
       handleResetForm();
@@ -449,7 +448,7 @@ export default function AllocationModule() {
   const handleDeleteAlloc = async (id) => {
     if (!window.confirm("آیا از حذف این تخصیص اعتبار اطمینان دارید؟")) return;
     try {
-      await api.delete(`/api/credits/allocations/${id}`);
+      await api.post(`/api/credits/allocations/${id}` + "/delete");
       setAlertMsg({ type: "success", text: "تخصیص اعتبار با موفقیت حذف گردید." });
       fetchData();
     } catch (e) {
@@ -468,7 +467,7 @@ export default function AllocationModule() {
   };
 
   // خروجی اکسل (Excel Export)
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (allocations.length === 0) {
       setAlertMsg({ type: "error", text: "داده‌ای برای خروجی اکسل وجود ندارد." });
       return;
@@ -491,6 +490,8 @@ export default function AllocationModule() {
       };
     });
 
+    // 🌟 Performance: xlsx (~420KB) is only loaded when the user actually exports.
+    const XLSX = await import("xlsx");
     const worksheet = XLSX.utils.json_to_sheet(excelData);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "لیست تخصیص‌ها");

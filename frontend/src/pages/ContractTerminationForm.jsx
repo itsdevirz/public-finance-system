@@ -165,7 +165,7 @@ export default function ContractTerminationForm() {
 
       if (selectedId) {
         // Edit mode
-        const res = await api.put(`/api/contract-terminations/${selectedId}`, payload);
+        const res = await api.post(`/api/contract-terminations/${selectedId}`, payload);
         if (res.data?.success) {
           setSaved(true);
           fetchList();
@@ -197,7 +197,7 @@ export default function ContractTerminationForm() {
     if (!confirm("آیا از حذف این ابلاغیه خاتمه مطمئن هستید؟ این کار وضعیت قرارداد اصلی را مجدداً به فعال تغییر می‌دهد.")) return;
 
     try {
-      const res = await api.delete(`/api/contract-terminations/${selectedId}`);
+      const res = await api.post(`/api/contract-terminations/${selectedId}` + "/delete");
       if (res.data?.success) {
         alert("خاتمه قرارداد با موفقیت حذف شد و قرارداد مربوطه فعال شد.");
         fetchList();

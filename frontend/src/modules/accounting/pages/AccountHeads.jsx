@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Search, Trash2, Pencil, FolderTree, ChevronDown, ChevronLeft, Download, Upload, Printer, Filter, X, CheckCircle2, XCircle, TrendingUp, TrendingDown, RefreshCw, Eye } from "lucide-react";
 import api from "@/api";
+import { validateAndLogFileUpload } from "@/lib/fileUploadLogger";
 
 // ─── ثابت‌ها ───────────────────────────────────────────────────────────────────
 const ACCOUNT_TYPES = ["دارایی", "بدهی", "درآمد", "هزینه", "سرمایه"];
@@ -623,7 +624,7 @@ export default function AccountHeads() {
     if (editNode && (editNode._id || editNode.code)) {
       const id = editNode._id ?? editNode.code;
       try {
-        await api.put(`/api/account-heads/${id}`, form);
+        await api.post(`/api/account-heads/${id}`, form);
       } catch {
         // برای حالت seed/offline آپدیت محلی
       }
@@ -641,7 +642,7 @@ export default function AccountHeads() {
   // ─── حذف ─────────────────────────────────────────────────────────────────────
   const handleDelete = async (node) => {
     try {
-      const res = await api.delete(`/api/account-heads/${node._id ?? node.code}`);
+      const res = await api.post(`/api/account-heads/${node._id ?? node.code}` + "/delete");
       if (res.data.deactivated) {
         showToast("این حساب در اسناد استفاده شده؛ غیرفعال گردید", "info");
       } else {
@@ -657,7 +658,7 @@ export default function AccountHeads() {
   // ─── تغییر وضعیت فعال/غیرفعال ────────────────────────────────────────────────
   const handleToggleActive = async (node) => {
     try {
-      await api.patch(`/api/account-heads/${node._id ?? node.code}/toggle-active`);
+      await api.post(`/api/account-heads/${node._id ?? node.code}/toggle-active`);
       showToast(node.isActive ? "حساب غیرفعال شد" : "حساب فعال شد");
       loadAccounts();
     } catch {
@@ -665,43 +666,77 @@ export default function AccountHeads() {
     }
   };
 
-  // ─── Export به Excel (CSV) ───────────────────────────────────────────────────
-  const handleExport = () => {
-    const header = "کد,نام,گروه,سطح,ماهیت,وضعیت\n";
-    const rows = allAccounts.map((a) =>
-      `${a.code},"${a.title}",${a.accountType},${a.level},${a.nature},${a.isActive ? "فعال" : "غیرفعال"}`
-    ).join("\n");
-    const blob = new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = "account-heads.csv"; a.click();
-    URL.revokeObjectURL(url);
+  // 🌟 مورد ۲۰ (افتا): فقط فایل Excel (xlsx/xls/xlsm) مجاز است؛ سایر فرمت‌ها رد می‌شوند.
+  const EXCEL_EXTENSIONS = [".xlsx", ".xls", ".xlsm"];
+
+  // ─── خروجی Excel (xlsx) ──────────────────────────────────────────────────────
+  const handleExport = async () => {
+    const data = allAccounts.map((a) => ({
+      "کد": a.code,
+      "نام": a.title,
+      "گروه": a.accountType,
+      "سطح": a.level,
+      "ماهیت": a.nature,
+      "وضعیت": a.isActive ? "فعال" : "غیرفعال",
+    }));
+    const XLSX = await import("xlsx");
+    const worksheet = XLSX.utils.json_to_sheet(data);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "سرفصل حساب‌ها");
+    XLSX.writeFile(workbook, "account-heads.xlsx");
     showToast("فایل Excel دانلود شد");
   };
 
-  // ─── Import از Excel (CSV) ───────────────────────────────────────────────────
-  const handleImport = (e) => {
+  // ─── ورود از Excel (فقط xlsx/xls) ────────────────────────────────────────────
+  const handleImport = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    const name = (file.name || "").toLowerCase();
+    // 🌟 مورد ۹: پذیرش فقط فرمت‌های Excel؛ هر فرمت دیگر (csv, txt, ...) رد می‌شود.
+    if (!EXCEL_EXTENSIONS.some((ext) => name.endsWith(ext))) {
+      showToast("فقط فایل Excel (xlsx یا xls) قابل وارد کردن است.", "error");
+      e.target.value = "";
+      return;
+    }
+    // 🌟 مورد ۹: بررسی پسوند و حجم فایل + ثبت‌نشان کامل بارگذاری/رد فایل
+    try {
+      await validateAndLogFileUpload({
+        file,
+        operation: "IMPORT",
+        dataType: "2",
+        allowedExtensions: EXCEL_EXTENSIONS,
+        maxSizeMb: 10,
+        label: "فایل Excel سرفصل حساب‌ها"
+      });
+    } catch (err) {
+      showToast(err.message || "فایل انتخاب‌شده مجاز نیست.", "error");
+      e.target.value = "";
+      return;
+    }
     const reader = new FileReader();
     reader.onload = async (ev) => {
-      const text = ev.target.result;
-      const lines = text.split("\n").slice(1);
-      let imported = 0;
-      for (const line of lines) {
-        const parts = line.split(",");
-        if (parts.length < 3) continue;
-        const [code, title, accountType, level, nature] = parts.map((p) => p.replace(/"/g, "").trim());
-        if (!code || !title) continue;
-        try {
-          await api.post("/api/account-heads", { code, title, accountType: accountType || "دارایی", level: level || "کل", nature: nature || "بدهکار", isActive: true });
-          imported++;
-        } catch { /* ignore duplicates */ }
+      try {
+        const XLSX = await import("xlsx");
+        const workbook = XLSX.read(ev.target.result, { type: "array" });
+        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: false });
+        let imported = 0;
+        for (const parts of rows.slice(1)) {
+          if (!parts || parts.length < 2) continue;
+          const [code, title, accountType, level, nature] = (parts || []).map((p) => String(p == null ? "" : p).trim());
+          if (!code || !title) continue;
+          try {
+            await api.post("/api/account-heads", { code, title, accountType: accountType || "دارایی", level: level || "کل", nature: nature || "بدهکار", isActive: true });
+            imported++;
+          } catch { /* ignore duplicates */ }
+        }
+        showToast(`${imported} حساب با موفقیت وارد شد`);
+        loadAccounts();
+      } catch {
+        showToast("خطا در خواندن فایل Excel. از سالم بودن فایل مطمئن شوید.", "error");
       }
-      showToast(`${imported} حساب با موفقیت وارد شد`);
-      loadAccounts();
     };
-    reader.readAsText(file, "UTF-8");
+    reader.readAsArrayBuffer(file);
     e.target.value = "";
   };
 
@@ -744,7 +779,7 @@ export default function AccountHeads() {
           <Button size="sm" variant="outline" className="gap-1.5 h-8" onClick={() => importRef.current?.click()}>
             <Upload className="h-3.5 w-3.5" /> ورود از Excel
           </Button>
-          <input ref={importRef} type="file" accept=".csv,.xlsx" className="hidden" onChange={handleImport} />
+          <input ref={importRef} type="file" accept=".xlsx,.xls,.xlsm" className="hidden" onChange={handleImport} />
           <Button size="sm" variant="outline" className="gap-1.5 h-8" onClick={handlePrint}>
             <Printer className="h-3.5 w-3.5" /> چاپ
           </Button>

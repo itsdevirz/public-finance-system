@@ -299,7 +299,7 @@ export default function DepreciationSetupForm() {
 
       let res;
       if (selectedId) {
-        res = await api.put(`/api/depreciation-setups/${selectedId}`, payload);
+        res = await api.post(`/api/depreciation-setups/${selectedId}`, payload);
       } else {
         res = await api.post("/api/depreciation-setups", payload);
       }
@@ -319,7 +319,7 @@ export default function DepreciationSetupForm() {
     if (!confirm("آیا از حذف این قانون تنظیم استهلاک اطمینان دارید؟")) return;
 
     try {
-      const res = await api.delete(`/api/depreciation-setups/${selectedId}`);
+      const res = await api.post(`/api/depreciation-setups/${selectedId}` + "/delete");
       if (res.data?.success) {
         alert("تنظیم با موفقیت حذف شد.");
         handleNew();
@@ -362,7 +362,7 @@ export default function DepreciationSetupForm() {
           }
         ]
       };
-      const res = await api.put(`/api/depreciation-setups/${selectedId}`, updated);
+      const res = await api.post(`/api/depreciation-setups/${selectedId}`, updated);
       if (res.data?.success) {
         alert("سند نهایی شد.");
         loadSetupDetails(res.data.data);

@@ -112,7 +112,7 @@ router.post("/", async (c) => {
 });
 
 // PUT /api/contract-types/:id - Update contract type
-router.put("/:id", async (c) => {
+router.post("/:id", async (c) => {
   try {
     const id = c.req.param("id");
     if (!ObjectId.isValid(id)) {
@@ -175,7 +175,7 @@ router.put("/:id", async (c) => {
 });
 
 // DELETE /api/contract-types/:id - Delete contract type
-router.delete("/:id", async (c) => {
+router.post("/:id/delete", async (c) => {
   try {
     const id = c.req.param("id");
     if (!ObjectId.isValid(id)) {

@@ -116,7 +116,7 @@ export default function PenaltyRatesForm() {
 
       if (selectedId) {
         // Edit mode
-        const res = await api.put(`/api/penalty-rates/${selectedId}`, payload);
+        const res = await api.post(`/api/penalty-rates/${selectedId}`, payload);
         if (res.data?.success) {
           setSaved(true);
           fetchList();
@@ -146,7 +146,7 @@ export default function PenaltyRatesForm() {
     if (!confirm("آیا از حذف این نرخ جریمه مطمئن هستید؟")) return;
 
     try {
-      const res = await api.delete(`/api/penalty-rates/${selectedId}`);
+      const res = await api.post(`/api/penalty-rates/${selectedId}` + "/delete");
       if (res.data?.success) {
         alert("نرخ جریمه با موفقیت حذف شد.");
         fetchList();

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { FileSpreadsheet, Upload, Save, Trash2, Eye, FileText, Building2, CheckCircle2, AlertCircle, FileCode2, Scale, Search } from "lucide-react";
 import { PageShell } from "@/components/layout/PageShell";
 import api from "@/api";
+import { validateAndLogFileUpload } from "@/lib/fileUploadLogger";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -113,9 +114,26 @@ export default function BankStatementRead() {
   };
 
   // خواندن فایل نمونه از کلاینت
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    // 🌟 مورد ۱۲ (افتا): اعتبارسنجی پسوند/حجم فایل صورت‌حساب بانکی + ثبت‌نشان
+    try {
+      await validateAndLogFileUpload({
+        file,
+        operation: "IMPORT",
+        dataType: "2",
+        allowedExtensions: [".csv", ".xlsx", ".xls", ".txt"],
+        maxSizeMb: 10,
+        label: "فایل صورت‌حساب بانکی"
+      });
+    } catch (err) {
+      setErrorMsg(err.message || "فایل انتخاب‌شده مجاز نیست.");
+      setFileName("");
+      e.target.value = "";
+      return;
+    }
 
     setFileName(file.name);
     setParseLoading(true);
@@ -278,7 +296,7 @@ export default function BankStatementRead() {
   const handleDeleteBatch = async (id) => {
     if (!window.confirm("آیا از حذف این بسته صورت‌حساب الکترونیکی اطمینان دارید؟")) return;
     try {
-      const res = await api.delete(`/api/bank-statements/${id}`);
+      const res = await api.post(`/api/bank-statements/${id}` + "/delete");
       if (res.data?.success) {
         fetchData();
         if (selectedBatch?._id === id) setSelectedBatch(null);

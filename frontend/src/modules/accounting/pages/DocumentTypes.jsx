@@ -673,7 +673,7 @@ export default function DocumentTypes() {
 
   const handleSave = async (form) => {
     if (editItem?._id) {
-      await api.put(`/api/document-types/${editItem._id}`, form);
+      await api.post(`/api/document-types/${editItem._id}`, form);
       showToast("نوع سند با موفقیت ویرایش شد");
     } else {
       await api.post("/api/document-types", form);
@@ -684,7 +684,7 @@ export default function DocumentTypes() {
 
   const handleDelete = async (item) => {
     try {
-      const res = await api.delete(`/api/document-types/${item._id}`);
+      const res = await api.post(`/api/document-types/${item._id}` + "/delete");
       if (res.data.deactivated) {
         showToast(res.data.message, "info");
       } else {
@@ -699,7 +699,7 @@ export default function DocumentTypes() {
 
   const handleToggle = async (item) => {
     try {
-      await api.patch(`/api/document-types/${item._id}/toggle`);
+      await api.post(`/api/document-types/${item._id}/toggle`);
       showToast(item.isActive ? "غیرفعال شد" : "فعال شد");
       load();
     } catch {

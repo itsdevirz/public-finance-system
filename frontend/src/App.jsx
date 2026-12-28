@@ -11,7 +11,6 @@ import TabBar from "./components/layout/TabBar";
 import PrivateRoute from "./components/PrivateRoute";
 import Sidebar from "./components/Sidebar";
 import LoginSecurityNoticeModal from "./components/LoginSecurityNoticeModal";
-import Login from "./pages/Login";
 import Placeholder from "./pages/Placeholder";
 import NotFound from "./pages/NotFound";
 import { buildLayoutRoutes } from "./config/appRoutes";
@@ -19,6 +18,7 @@ import { Button } from "./components/ui/button";
 import { useAmountPlusShortcut } from "./hooks/useAmountPlusShortcut";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Login = lazy(() => import("./pages/Login"));
 const GuaranteeContractForm = lazy(() => import("./modules/treasury/pages/GuaranteeContractForm"));
 const DepositManualForm = lazy(() => import("./modules/treasury/pages/DepositManualForm"));
 

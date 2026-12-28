@@ -4,6 +4,7 @@ frontend/dist/
 backend/dist/
 backend/.env
 backend/.env.example
+backend/certs/
 logs/
 *.log
 .openpost/

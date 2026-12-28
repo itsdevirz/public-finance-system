@@ -412,7 +412,7 @@ router.post("/assets", async (c) => {
 });
 
 // PUT /api/inventory/assets/:id
-router.put("/assets/:id", async (c) => {
+router.post("/assets/:id", async (c) => {
   try {
     const db = getDb();
     const id = c.req.param("id");
@@ -428,7 +428,7 @@ router.put("/assets/:id", async (c) => {
 });
 
 // DELETE /api/inventory/assets/:id
-router.delete("/assets/:id", async (c) => {
+router.post("/assets/:id/delete", async (c) => {
   try {
     const db = getDb();
     const id = c.req.param("id");
@@ -503,7 +503,7 @@ router.post("/receipts", async (c) => {
 });
 
 // PUT /api/inventory/receipts/:id
-router.put("/receipts/:id", async (c) => {
+router.post("/receipts/:id", async (c) => {
   try {
     const db = getDb();
     const id = c.req.param("id");
@@ -519,7 +519,7 @@ router.put("/receipts/:id", async (c) => {
 });
 
 // DELETE /api/inventory/receipts/:id
-router.delete("/receipts/:id", async (c) => {
+router.post("/receipts/:id/delete", async (c) => {
   try {
     const db = getDb();
     const id = c.req.param("id");
@@ -561,7 +561,7 @@ router.post("/issues", async (c) => {
 });
 
 // PUT /api/inventory/issues/:id
-router.put("/issues/:id", async (c) => {
+router.post("/issues/:id", async (c) => {
   try {
     const db = getDb();
     const id = c.req.param("id");
@@ -577,7 +577,7 @@ router.put("/issues/:id", async (c) => {
 });
 
 // DELETE /api/inventory/issues/:id
-router.delete("/issues/:id", async (c) => {
+router.post("/issues/:id/delete", async (c) => {
   try {
     const db = getDb();
     const id = c.req.param("id");
@@ -619,7 +619,7 @@ router.post("/alerts", async (c) => {
 });
 
 // PUT /api/inventory/alerts/:id
-router.put("/alerts/:id", async (c) => {
+router.post("/alerts/:id", async (c) => {
   try {
     const db = getDb();
     const id = c.req.param("id");
@@ -635,7 +635,7 @@ router.put("/alerts/:id", async (c) => {
 });
 
 // DELETE /api/inventory/alerts/:id
-router.delete("/alerts/:id", async (c) => {
+router.post("/alerts/:id/delete", async (c) => {
   try {
     const db = getDb();
     const id = c.req.param("id");
@@ -792,7 +792,7 @@ collections.forEach((name) => {
   });
 
   // PUT /api/inventory/:name/:id
-  router.put(`/${name}/:id`, async (c) => {
+  router.post(`/${name}/:id`, async (c) => {
     try {
       const db = getDb();
       const id = c.req.param("id");
@@ -817,7 +817,7 @@ collections.forEach((name) => {
   });
 
   // DELETE /api/inventory/:name/:id
-  router.delete(`/${name}/:id`, async (c) => {
+  router.post(`/${name}/:id/delete`, async (c) => {
     try {
       const db = getDb();
       const id = c.req.param("id");

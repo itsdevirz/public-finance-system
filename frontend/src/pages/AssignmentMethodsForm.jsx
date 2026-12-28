@@ -110,7 +110,7 @@ export default function AssignmentMethodsForm() {
 
       if (selectedId) {
         // Edit mode
-        const res = await api.put(`/api/assignment-methods/${selectedId}`, payload);
+        const res = await api.post(`/api/assignment-methods/${selectedId}`, payload);
         if (res.data?.success) {
           setSaved(true);
           fetchList();
@@ -140,7 +140,7 @@ export default function AssignmentMethodsForm() {
     if (!confirm("آیا از حذف این روش واگذاری مطمئن هستید؟")) return;
 
     try {
-      const res = await api.delete(`/api/assignment-methods/${selectedId}`);
+      const res = await api.post(`/api/assignment-methods/${selectedId}` + "/delete");
       if (res.data?.success) {
         alert("روش واگذاری با موفقیت حذف شد.");
         fetchList();

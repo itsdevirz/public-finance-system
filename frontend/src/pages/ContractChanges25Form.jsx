@@ -238,7 +238,7 @@ export default function ContractChanges25Form() {
 
     try {
       if (selectedId) {
-        const res = await api.put(`/api/contract-changes-25/${selectedId}`, form);
+        const res = await api.post(`/api/contract-changes-25/${selectedId}`, form);
         if (res.data?.success) {
           alert("اطلاعات تغییرات ۲۵ درصد با موفقیت بروزرسانی شد.");
           fetchChanges();
@@ -262,7 +262,7 @@ export default function ContractChanges25Form() {
     if (!confirm("آیا از حذف این درخواست تغییرات مطمئن هستید؟")) return;
 
     try {
-      const res = await api.delete(`/api/contract-changes-25/${selectedId}`);
+      const res = await api.post(`/api/contract-changes-25/${selectedId}` + "/delete");
       if (res.data?.success) {
         alert("درخواست تغییرات حذف شد.");
         fetchChanges();

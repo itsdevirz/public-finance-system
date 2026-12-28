@@ -111,7 +111,7 @@ export default function ContractTypesForm() {
 
       if (selectedId) {
         // Edit mode
-        const res = await api.put(`/api/contract-types/${selectedId}`, payload);
+        const res = await api.post(`/api/contract-types/${selectedId}`, payload);
         if (res.data?.success) {
           setSaved(true);
           fetchList();
@@ -141,7 +141,7 @@ export default function ContractTypesForm() {
     if (!confirm("آیا از حذف این نوع قرارداد مطمئن هستید؟")) return;
 
     try {
-      const res = await api.delete(`/api/contract-types/${selectedId}`);
+      const res = await api.post(`/api/contract-types/${selectedId}` + "/delete");
       if (res.data?.success) {
         alert("نوع قرارداد با موفقیت حذف شد.");
         fetchList();

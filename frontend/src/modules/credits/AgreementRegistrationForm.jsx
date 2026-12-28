@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +12,57 @@ import api from "@/api";
 function fmtNum(n) {
   if (n === 0 || n == null || isNaN(n)) return "۰";
   return Number(n).toLocaleString("fa-IR");
+}
+
+// ─── وضعیت گردش کار سند حسابداری مرتبط با موافقتنامه (ستون وضعیت در ثبت موافقتنامه) ───
+const STEP_ROLE_FA = {
+  ACCOUNTANT: "حسابدار",
+  DRAFT: "حسابدار",
+  REGULATOR: "تنظیم حساب",
+  FIN_HEAD: "رئیس امور مالی",
+  FIN_DIRECTOR: "مدیر مالی و ذیحساب",
+  AGENCY_HEAD: "رئیس دستگاه",
+};
+
+function getAgreementWorkflowStatus(agr) {
+  const j = agr?.journal;
+  if (!j) {
+    return { text: "بدون سند حسابداری", cls: "bg-slate-50 text-slate-600 border-slate-300" };
+  }
+  const step = j.workflowStep;
+  const status = String(j.status || "").trim();
+  const isRejected =
+    j.isPermanentlyRejected ||
+    (j.rejectionCount || 0) >= 3 ||
+    step === "PERMANENTLY_REJECTED" ||
+    status === "CANCELLED" ||
+    status.includes("ابطال") ||
+    status.includes("رد دائم");
+
+  if (isRejected) {
+    return { text: "ابطال / رد دائم", cls: "bg-rose-50 text-rose-700 border-rose-300" };
+  }
+  if (step === "FINAL" || status === "CONFIRMED" || status === "FINAL" || status === "صدور سند قطعی" || status === "تأییدشده") {
+    return { text: "صدور قطعی سند", cls: "bg-emerald-50 text-emerald-700 border-emerald-300" };
+  }
+  const role = STEP_ROLE_FA[step] || j.currentAssigneeRole || "تنظیم حساب";
+  if (status.includes("برگشت")) {
+    return { text: `لیست اسناد / ${role} (برگشتی)`, cls: "bg-amber-50 text-amber-700 border-amber-300" };
+  }
+  return { text: `لیست اسناد / ${role}`, cls: "bg-blue-50 text-blue-700 border-blue-300" };
+}
+
+function AgreementStatusBadge({ agr }) {
+  const wf = getAgreementWorkflowStatus(agr);
+  return (
+    <Badge
+      variant="outline"
+      className={cn("whitespace-nowrap", wf.cls)}
+      title={agr?.journal?.document_number ? `شماره سند: ${agr.journal.document_number}` : undefined}
+    >
+      {wf.text}
+    </Badge>
+  );
 }
 
 // تبدیل عدد به حروف فارسی ساده
@@ -107,6 +159,10 @@ export default function AgreementRegistrationForm({ onComplete }) {
   const [loading, setLoading] = useState(false);
   const [alertMsg, setAlertMsg] = useState(null);
   const [editingAgr, setEditingAgr] = useState(null);
+
+  // شناسهٔ موافقتنامه‌ای که از «لیست اسناد» برای ویرایش فرستاده شده است
+  const [searchParams] = useSearchParams();
+  const editId = searchParams.get("id");
 
   // ۱. فیلدهای کنترلی هدر بالای فرم (۷ فیلد اصلی)
   const [headerForm, setHeaderForm] = useState({
@@ -304,11 +360,11 @@ export default function AgreementRegistrationForm({ onComplete }) {
       };
 
       if (editingAgr) {
-        await api.put(`/api/credits/agreements/${editingAgr._id}`, payload);
-        setAlertMsg({ type: "success", text: "موافقتنامه با موفقیت ویرایش شد و سند حسابداری مربوطه صادر گردید." });
+        await api.post(`/api/credits/agreements/${editingAgr._id}`, payload);
+        setAlertMsg({ type: "success", text: "موافقتنامه با موفقیت ویرایش شد و سند حسابداری آن برای گردش تأیید ایجاد گردید." });
       } else {
         await api.post("/api/credits/agreements", payload);
-        setAlertMsg({ type: "success", text: "موافقتنامه جدید و سند حسابداری اتوماتیک با موفقیت ثبت شد." });
+        setAlertMsg({ type: "success", text: "موافقتنامه ثبت شد و سند حسابداری آن برای گردش تأیید (تنظیم حساب ← رئیس امور مالی ← مدیر مالی و ذیحساب ← رئیس دستگاه) ایجاد گردید." });
       }
 
       await fetchData();
@@ -392,12 +448,25 @@ export default function AgreementRegistrationForm({ onComplete }) {
     }
   };
 
+  // اگر کاربر از «لیست اسناد» روی ویرایش سند موافقتنامه کلیک کرده باشد،
+  // همان موافقتنامه به‌صورت خودکار برای ویرایش بارگذاری می‌شود.
+  const appliedEditRef = useRef(false);
+  useEffect(() => {
+    if (appliedEditRef.current || !editId || !agreements.length) return;
+    const target = agreements.find((a) => String(a._id) === String(editId));
+    if (target) {
+      appliedEditRef.current = true;
+      handleEditAgreement(target);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId, agreements]);
+
   // حذف موافقتنامه
   const handleDeleteAgreement = async (id) => {
     if (!window.confirm("آیا از حذف این موافقتنامه اطمینان دارید؟")) return;
     try {
       setLoading(true);
-      await api.delete(`/api/credits/agreements/${id}`);
+      await api.post(`/api/credits/agreements/${id}` + "/delete");
       setAlertMsg({ type: "success", text: "موافقتنامه با موفقیت حذف گردید." });
       fetchData();
     } catch (e) {
@@ -897,9 +966,7 @@ export default function AgreementRegistrationForm({ onComplete }) {
                         بدهکار: {agr.debtor_account || (agr.credit_category === "capital" ? "92002" : "92001")} | بستانکار: {agr.creditor_account || (agr.credit_category === "capital" ? "91002" : "91001")}
                       </td>
                       <td className="p-3 text-center">
-                        <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-300">
-                          🔒 قطعی و صادرشده
-                        </Badge>
+                        <AgreementStatusBadge agr={agr} />
                       </td>
                       <td className="p-3 text-center">
                         <div className="flex items-center justify-center gap-1.5">

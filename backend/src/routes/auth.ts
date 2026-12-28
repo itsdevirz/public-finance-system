@@ -3,14 +3,19 @@ import { ObjectId } from "mongodb";
 import { getDb } from "../db/index.js";
 import { hashPassword, verifyPassword, signToken, verifyToken } from "../lib/auth.js";
 import { validatePassword, DEFAULT_SECURITY_POLICY, validateSessionEstablishmentPrevention } from "../lib/securityPolicy.js";
-import { logAuditEvent, AFTA_LOG_EVENT_TYPES } from "../lib/auditLogger.js";
+import { logAuditEvent, AFTA_LOG_EVENT_TYPES, extractClientIp } from "../lib/auditLogger.js";
 import { parseUserAgent } from "../lib/uaParser.js";
-import { pruneExpiredSessions } from "../lib/sessionHelper.js";
+import { pruneExpiredSessions, resolveIdleTimeoutMinutes, terminateIdleSession } from "../lib/sessionHelper.js";
 import { setSecureAuthCookie, clearSecureAuthCookie, getAuthTokenFromCookieOrHeader } from "../lib/cookieHelper.js";
 import { generateCsrfToken } from "../lib/csrfHelper.js";
 import { checkIpLockout, recordIpFailure, clearIpFailure } from "../lib/ipLockout.js";
 
 const router = new Hono();
+
+// 🌟 الزام افتا (مورد ۲۳): پیام یکسان برای همهٔ حالت‌های شکست ورود تا وجود/وضعیت حساب کاربری افشا نشود (جلوگیری از User Enumeration)
+const GENERIC_LOGIN_ERROR = "نام کاربری یا رمز عبور اشتباه است.";
+// هش ساختگی برای انجام بررسی گذرواژه با زمان ثابت وقتی کاربر وجود ندارد
+const DUMMY_PASSWORD_HASH = "$2b$12$invalidhashpadding000000000000000000000000000000000000";
 
 // GET /api/auth/csrf-token - دریافت و مقداردهی اولیه توکن Anti-CSRF
 router.get("/csrf-token", (c) => {
@@ -86,7 +91,7 @@ router.post("/register", async (c) => {
 
 // POST /api/auth/login
 router.post("/login", async (c) => {
-  const ip = c.req.header("x-forwarded-for") || "127.0.0.1";
+  const ip = extractClientIp(c);
   const userAgent = c.req.header("user-agent") || "Unknown";
   const { username, password, evictOtherSessions } = await c.req.json();
 
@@ -117,6 +122,24 @@ router.post("/login", async (c) => {
     ? user.maxFailedAttempts
     : globalMaxAttempts;
   const lockoutMin = Math.max(1, Number(secPolicy.lockoutPolicy?.lockoutDurationMinutes) || 15);
+  // 🌟 الزام افتا (مورد ۲۴): مدت قفل مخصوص کاربر (در صورت تعیین)، وگرنه مقدار خط‌مشی کلی
+  const userLockoutMin = (user && typeof user.lockoutDuration === "number" && user.lockoutDuration > 0)
+    ? user.lockoutDuration
+    : lockoutMin;
+
+  // 🌟 الزام افتا (مورد ۲۴): قفل حساب «موقت» است؛ پس از انقضای مدت زمان قفل، خودکار رفع می‌شود
+  if (user && user.status === "مسدود" && user.lockoutUntil) {
+    const lockUntilTs = new Date(user.lockoutUntil).valueOf();
+    if (!isNaN(lockUntilTs) && Date.now() >= lockUntilTs) {
+      await db.collection("users").updateOne(
+        { _id: user._id },
+        { $set: { status: "فعال", failedLoginAttempts: 0 }, $unset: { lockoutUntil: "" } }
+      );
+      user.status = "فعال";
+      user.failedLoginAttempts = 0;
+      delete user.lockoutUntil;
+    }
+  }
 
   // 🛡️ بررسی ارزیابی مسدودسازی آدرس IP (IP Lockout Policy)
   const ipLockCheck = await checkIpLockout(ip, secPolicy.lockoutPolicy);
@@ -181,6 +204,18 @@ router.post("/login", async (c) => {
         aftaRequirement: "FTA_TSE.1.1"
       }
     });
+    // 🌟 الزام افتا (مورد ۲۳): اگر ممانعت به دلیل «وضعیت حساب کاربری» (غیرفعال/مسدود) باشد،
+    // نباید وضعیت حساب افشا شود؛ پیام کاملاً یکسان با ورود ناموفق عادی بازگردانده می‌شود.
+    const isAccountStatusBlock =
+      preventionCheck.parameter === "other" &&
+      !!user &&
+      (user.status === "غیرفعال" || user.status === "مسدود");
+
+    if (isAccountStatusBlock) {
+      await verifyPassword(password, (user && user.password) ? (user.password as string) : DUMMY_PASSWORD_HASH);
+      return c.json({ message: GENERIC_LOGIN_ERROR }, 401);
+    }
+
     return c.json({ message: preventionCheck.reason, parameter: preventionCheck.parameter, failureCategory: "ACCESS_RESTRICTION_VIOLATION" }, 403);
   }
 
@@ -205,7 +240,9 @@ router.post("/login", async (c) => {
           requestResult: "ناموفق"
         }
       });
-      return c.json({ message: "حساب کاربری شما غیرفعال شده است. لطفاً جهت فعال‌سازی مجدد با مدیر سیستم تماس بگیرید." }, 403);
+      // 🌟 الزام افتا (مورد ۲۳): عدم افشای وضعیت حساب؛ پیام یکسان با ورود ناموفق عادی
+      await verifyPassword(password, (user && user.password) ? (user.password as string) : DUMMY_PASSWORD_HASH);
+      return c.json({ message: GENERIC_LOGIN_ERROR }, 401);
     }
   }
 
@@ -213,7 +250,7 @@ router.post("/login", async (c) => {
   const parsedUa = parseUserAgent(userAgent);
   const valid = user
     ? await verifyPassword(password, user.password as string)
-    : await verifyPassword(password, "$2b$12$invalidhashpadding000000000000000000000000000000000000");
+    : await verifyPassword(password, DUMMY_PASSWORD_HASH);
 
   if (!user || !valid) {
     // 🛡️ ثبت تلاش ناموفق برای آدرس IP درخواست‌دهنده
@@ -225,7 +262,9 @@ router.post("/login", async (c) => {
       const updates: any = { failedLoginAttempts: newAttempts };
 
       if (isLimitReached) {
-        updates.status = "غیرفعال";
+        // 🌟 الزام افتا (مورد ۲۴): قفل «موقت» مطابق «مدت زمان قفل شدن» کاربر (نه غیرفعال دائمی)
+        updates.status = "مسدود";
+        updates.lockoutUntil = new Date(Date.now() + userLockoutMin * 60 * 1000).toISOString();
         updates.deactivatedAt = new Date().toISOString();
       }
 
@@ -237,7 +276,7 @@ router.post("/login", async (c) => {
         osName: parsedUa.osName,
         browserName: parsedUa.browserName,
         authMethod: user.authMethod || "PASSWORD",
-        reason: isLimitReached ? "حساب غیرفعال شد (تجاوز از سقف ورود)" : "رمز عبور اشتباه"
+        reason: isLimitReached ? `حساب به‌طور موقت به مدت ${userLockoutMin} دقیقه مسدود شد (تجاوز از سقف ورود)` : "رمز عبور اشتباه"
       };
 
       await db.collection("users").updateOne(
@@ -250,7 +289,7 @@ router.post("/login", async (c) => {
 
       // ۱۰ & ۹ & ۱۱. ثبت شکست بررسی گذرواژه، نتیجه نهایی و شکست انتساب
       const actionDesc = isLimitReached
-        ? "کاربر مورد نظر به علت تلاش غیر مجاز جهت ورود به سامانه غیر فعال شد."
+        ? `کاربر مورد نظر به علت تلاش غیرمجاز جهت ورود، به مدت ${userLockoutMin} دقیقه به‌طور موقت مسدود شد.`
         : `تلاش ناموفق جهت ورود به سامانه با نام کاربری '${cleanUsername}'`;
 
       await logAuditEvent({
@@ -276,14 +315,15 @@ router.post("/login", async (c) => {
       });
 
       if (isLimitReached) {
-        return c.json({
-          message: "حساب کاربری شما به دلیل تلاش‌های ناموفق مکرر غیرفعال شد. جهت فعال‌سازی مجدد با مدیر سیستم تماس بگیرید."
-        }, 403);
+        // 🌟 الزام افتا (مورد ۲۳): عدم افشای وضعیت قفل‌شدن حساب؛ پیام کاملاً یکسان با ورود ناموفق عادی
+        return c.json({ message: GENERIC_LOGIN_ERROR }, 401);
       }
 
-      const remainingAttempts = maxAttempts - newAttempts;
+      // 🌟 الزام افتا (مورد ۱۶): پیام خطا نباید «تعداد تلاش‌های باقی‌مانده» را افشا کند؛
+      // این عبارت می‌توانست وجودِ نام کاربری را نیز لو بدهد. اکنون پاسخ، کاملاً یکسان با
+      // حالت «کاربر ناموجود» است تا از افشای اطلاعات (User Enumeration) جلوگیری شود.
       return c.json({
-        message: `نام کاربری یا رمز عبور اشتباه است. (تعداد تلاش‌های مجاز باقی‌مانده: ${remainingAttempts})`
+        message: GENERIC_LOGIN_ERROR
       }, 401);
     } else {
       const actionDesc = `تلاش ناموفق جهت ورود به سامانه با نام کاربری '${cleanUsername}'`;
@@ -303,7 +343,7 @@ router.post("/login", async (c) => {
           requestResult: "ناموفق"
         }
       });
-      return c.json({ message: "نام کاربری یا رمز عبور اشتباه است." }, 401);
+      return c.json({ message: GENERIC_LOGIN_ERROR }, 401);
     }
   }
 
@@ -514,7 +554,7 @@ router.post("/login", async (c) => {
     result: "SUCCESS",
     ip,
     userAgent,
-    details: { role: user.role }
+    details: { role: user.role, authMethod: "PASSWORD", authMethodLabel: "رمز عبور" }
   });
 
   // ۱۰ & ۹ & ۱۱. ثبت موفقیت بررسی پسوورد و نتیجه نهایی ورود
@@ -530,6 +570,9 @@ router.post("/login", async (c) => {
     userAgent,
     details: {
       role: user.role || "کارمند",
+      // 🌟 الزام افتا (بند ۴): ثبت روش احراز هویت به‌کاررفته در ثبت‌نشان‌ها
+      authMethod: "PASSWORD",
+      authMethodLabel: "نام کاربری و رمز عبور",
       requestType: "ورود به سامانه",
       requestResult: "موفق"
     }
@@ -546,6 +589,130 @@ router.post("/login", async (c) => {
   });
 });
 
+// 🌟 مورد ۱۸: ورود با گواهی دیجیتال کلاینت (mTLS) — نمونهٔ کارکردی
+// گواهی کلاینت روی سوکت TLS خوانده می‌شود؛ CN گواهی همان نام کاربری است.
+// اگر روی رکورد کاربر اثر انگشت گواهی (certFingerprint) ثبت شده باشد، باید مطابقت کند.
+async function authenticateByClientCert(c: any): Promise<{ ok: boolean; status: number; message: string; user?: any }> {
+  const db = getDb();
+  const ip = extractClientIp(c);
+  const userAgent = c.req.header("user-agent") || "Unknown";
+
+  const socket = c.env?.incoming?.socket;
+  const cert = socket && typeof socket.getPeerCertificate === "function" ? socket.getPeerCertificate(true) : null;
+  const authorized = !!socket?.authorized;
+
+  const deny = async (status: number, message: string, extra: any = {}) => {
+    await logAuditEvent({
+      userId: "anonymous",
+      username: "anonymous",
+      userRole: "ناشناس",
+      action: `تلاش ناموفق ورود با گواهی دیجیتال: ${message}`,
+      eventType: AFTA_LOG_EVENT_TYPES.AUTH_FINAL_OUTCOME,
+      resource: "auth/cert-login",
+      result: "FAILURE",
+      ip,
+      userAgent,
+      errorCode: status,
+      details: { requestType: "ورود با گواهی دیجیتال", requestResult: "ناموفق", reason: message, ...extra }
+    });
+    return { ok: false, status, message };
+  };
+
+  if (!cert || !cert.subject || Object.keys(cert.subject).length === 0) {
+    return deny(401, "گواهی کلاینت ارائه نشد. لطفاً توکن/گواهی خود را متصل و انتخاب کنید.");
+  }
+  if (!authorized) {
+    return deny(401, "گواهی کلاینت معتبر یا مورد اعتماد نیست.");
+  }
+
+  const cn = Array.isArray(cert.subject.CN) ? cert.subject.CN[0] : cert.subject.CN;
+  const fingerprint = String(cert.fingerprint256 || "").replace(/:/g, "").toUpperCase();
+  if (!cn) return deny(401, "گواهی کلاینت فاقد شناسه (CN) است.");
+
+  const user = await db.collection("users").findOne({ username: cn });
+  if (!user) return deny(401, "کاربری متناظر با گواهی یافت نشد.", { cn });
+
+  if (user.certFingerprint && String(user.certFingerprint).replace(/:/g, "").toUpperCase() !== fingerprint) {
+    return deny(401, "گواهی ارائه‌شده با گواهی ثبت‌شده برای این کاربر مطابقت ندارد.", { cn });
+  }
+
+  if (user.status === "غیرفعال" || user.status === "مسدود") {
+    return deny(403, "حساب کاربری غیرفعال یا مسدود است.", { cn });
+  }
+
+  const token = signToken({
+    sub: (user._id as ObjectId).toHexString(),
+    username: user.username,
+    role: user.role || "حسابدار"
+  });
+  const parsedUa = parseUserAgent(userAgent);
+
+  await db.collection("users").updateOne(
+    { _id: user._id },
+    { $set: { failedLoginAttempts: 0, lastLogin: new Date().toISOString() }, $unset: { lockoutUntil: "" } }
+  );
+
+  await db.collection("active_sessions").insertOne({
+    userId: user._id,
+    username: user.username,
+    role: user.role || "حسابدار",
+    permissions: user.permissions || {},
+    token,
+    ip,
+    userAgent,
+    osName: parsedUa.osName,
+    osType: parsedUa.osType,
+    browserName: parsedUa.browserName,
+    deviceType: parsedUa.deviceType,
+    authMethod: "CERTIFICATE",
+    createdAt: new Date().toISOString(),
+    lastActivity: new Date().toISOString()
+  });
+
+  await logAuditEvent({
+    userId: user._id,
+    username: user.username,
+    userRole: user.role || "کارمند",
+    action: `ورود موفقیت‌آمیز با گواهی دیجیتال (mTLS) برای کاربر '${user.username}'`,
+    eventType: AFTA_LOG_EVENT_TYPES.AUTH_FINAL_OUTCOME,
+    resource: "auth/cert-login",
+    result: "SUCCESS",
+    ip,
+    userAgent,
+    details: { requestType: "ورود با گواهی دیجیتال", requestResult: "موفق", certCN: cn, certFingerprint: fingerprint }
+  });
+
+  setSecureAuthCookie(c, token);
+  const { password: _pw, ...safeUser } = user;
+  return { ok: true, status: 200, message: "ورود با گواهی دیجیتال موفق", user: { ...safeUser, id: (user._id as ObjectId).toHexString() } };
+}
+
+// POST /api/auth/cert-login — پاسخ JSON (برای curl/برنامه)
+router.post("/cert-login", async (c) => {
+  const r = await authenticateByClientCert(c);
+  if (!r.ok) return c.json({ success: false, message: r.message }, r.status as any);
+  return c.json({ success: true, message: r.message, user: r.user });
+});
+
+// GET /api/auth/cert-login?redirect=<url> — برای ناوبری مرورگر: پس از موفقیت به آدرس فرانت‌اند هدایت می‌کند
+router.get("/cert-login", async (c) => {
+  const r = await authenticateByClientCert(c);
+  const reqUrl = new URL(c.req.url);
+  let redirect = c.req.query("redirect") || "/";
+  // اعتبارسنجی مقصد هدایت: فقط همان میزبان (جلوگیری از Open Redirect)
+  try {
+    const target = new URL(redirect, reqUrl.origin);
+    if (target.hostname !== reqUrl.hostname) redirect = "/";
+  } catch {
+    redirect = "/";
+  }
+  if (!r.ok) {
+    const sep = redirect.includes("?") ? "&" : "?";
+    return c.redirect(`${redirect}${sep}certError=${encodeURIComponent(r.message)}`, 302);
+  }
+  return c.redirect(redirect, 302);
+});
+
 // POST /api/auth/logout
 router.post("/logout", async (c) => {
   const token = getAuthTokenFromCookieOrHeader(c);
@@ -556,22 +723,32 @@ router.post("/logout", async (c) => {
     await db.collection("revoked_tokens").insertOne({ token, revokedAt: new Date().toISOString() });
     await db.collection("active_sessions").deleteOne({ token });
 
-    if (payload) {
-      await logAuditEvent({
-        userId: payload.sub,
-        username: payload.username,
-        userRole: payload.role || "کارمند",
-        action: `خروج کاربر '${payload.username}' از حساب کاربری و خاتمه نشست`,
-        eventType: AFTA_LOG_EVENT_TYPES.AUTH_FINAL_OUTCOME,
-        resource: "auth/logout",
-        result: "SUCCESS",
-        ip: c.req.header("x-forwarded-for") || c.req.header("x-real-ip") || "127.0.0.1",
-        userAgent: c.req.header("user-agent") || "",
-        details: {
-          requestType: "خروج از سامانه",
-          requestResult: "موفق"
-        }
-      });
+    if (payload && payload.username && payload.username !== "anonymous") {
+      // 🌟 الزام افتا (بند ۲۱): ثبت‌نشان خروج فقط برای کاربر واقعی ثبت می‌شود؛
+      // پیش‌تر اگر نام کاربری در توکن نبود، نام «anonymous» در ثبت‌نشان درج می‌شد
+      // در حالی که چنین کاربری وجود ندارد. اکنون وجود کاربر در پایگاه‌داده بررسی می‌شود.
+      const realUser = await db.collection("users").findOne(
+        { _id: typeof payload.sub === "string" ? new ObjectId(payload.sub) : payload.sub },
+        { projection: { username: 1, role: 1, fullName: 1 } }
+      );
+      if (realUser) {
+        await logAuditEvent({
+          userId: realUser._id,
+          username: realUser.username,
+          userFullName: realUser.fullName,
+          userRole: realUser.role || payload.role || "کارمند",
+          action: `خروج کاربر '${realUser.username}' از حساب کاربری و خاتمه نشست`,
+          eventType: AFTA_LOG_EVENT_TYPES.AUTH_FINAL_OUTCOME,
+          resource: "auth/logout",
+          result: "SUCCESS",
+          ip: extractClientIp(c),
+          userAgent: c.req.header("user-agent") || "",
+          details: {
+            requestType: "خروج از سامانه",
+            requestResult: "موفق"
+          }
+        });
+      }
     }
   }
 
@@ -599,8 +776,8 @@ router.post("/inactivity-logout", async (c) => {
     );
     await db.collection("active_sessions").deleteOne({ token });
 
-    if (payload) {
-      const username = payload.username || "کاربر";
+    if (payload && payload.username && payload.username !== "anonymous") {
+      const username = payload.username;
       const actionMsg = `به دلیل ${reportedIdleMin} دقیقه عدم فعالیت به صورت سیستمی نشست کاربر '${username}' خاتمه یافت`;
 
       await logAuditEvent({
@@ -611,7 +788,7 @@ router.post("/inactivity-logout", async (c) => {
         eventType: AFTA_LOG_EVENT_TYPES.INACTIVE_USER_LOGOUT,
         resource: "session_management",
         result: "SUCCESS",
-        ip: c.req.header("x-forwarded-for") || c.req.header("x-real-ip") || "127.0.0.1",
+        ip: extractClientIp(c),
         userAgent: c.req.header("user-agent") || "",
         details: {
           username,
@@ -628,6 +805,99 @@ router.post("/inactivity-logout", async (c) => {
 
   clearSecureAuthCookie(c);
   return c.json({ success: true, message: "نشست به دلیل عدم فعالیت خاتمه یافت." });
+});
+
+// POST /api/auth/change-password — تغییر رمز عبور توسط خودِ کاربر (الزام افتا: مورد ۱۷)
+router.post("/change-password", async (c) => {
+  const token = getAuthTokenFromCookieOrHeader(c);
+  if (!token) return c.json({ message: "توکن یافت نشد" }, 401);
+
+  const payload = verifyToken(token);
+  if (!payload) return c.json({ message: "توکن نامعتبر یا منقضی شده" }, 401);
+
+  const db = getDb();
+  const revoked = await db.collection("revoked_tokens").findOne({ token });
+  if (revoked) return c.json({ message: "نشست شما باطل شده است." }, 401);
+
+  let body: any = {};
+  try { body = await c.req.json(); } catch (_) {}
+  const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
+  const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
+  const ip = extractClientIp(c);
+  const userAgent = c.req.header("user-agent") || "Unknown";
+
+  if (!currentPassword || !newPassword) {
+    return c.json({ message: "رمز عبور فعلی و رمز عبور جدید الزامی است." }, 400);
+  }
+
+  const user = await db.collection("users").findOne({ _id: new ObjectId(payload.sub) });
+  if (!user) return c.json({ message: "کاربر یافت نشد" }, 404);
+  if (user.status === "غیرفعال" || user.status === "مسدود") {
+    return c.json({ message: "حساب کاربری شما غیرفعال یا مسدود است." }, 403);
+  }
+
+  // بررسی رمز عبور فعلی
+  const currentValid = await verifyPassword(currentPassword, user.password as string);
+  if (!currentValid) {
+    await logAuditEvent({
+      userId: user._id,
+      username: user.username,
+      userRole: user.role || "کارمند",
+      action: "تلاش ناموفق برای تغییر رمز عبور (رمز عبور فعلی نادرست)",
+      eventType: AFTA_LOG_EVENT_TYPES.AUTH_FINAL_OUTCOME,
+      resource: "auth/change-password",
+      result: "FAILURE",
+      ip, userAgent, errorCode: 400,
+      details: { requestType: "تغییر رمز عبور", requestResult: "ناموفق" }
+    });
+    return c.json({ message: "رمز عبور فعلی نادرست است." }, 400);
+  }
+
+  if (newPassword.trim() === currentPassword) {
+    return c.json({ message: "رمز عبور جدید باید با رمز عبور فعلی متفاوت باشد." }, 400);
+  }
+
+  // بررسی سياست پیچیدگی رمز عبور
+  const secPolicyConfig = await db.collection("system_settings").findOne({ key: "security_policy" });
+  const secPolicy = secPolicyConfig?.value || {};
+  const passCheck = validatePassword(newPassword.trim(), secPolicy.passwordPolicy);
+  if (!passCheck.valid) return c.json({ message: passCheck.message }, 400);
+
+  const passwordHash = await hashPassword(newPassword.trim());
+  await db.collection("users").updateOne(
+    { _id: user._id },
+    { $set: { password: passwordHash, mustChangePassword: false, passwordChangedAt: new Date().toISOString(), failedLoginAttempts: 0 }, $unset: { lockoutUntil: "" } } as any
+  );
+
+  // ابطال سایر نشست‌های فعال کاربر (به‌جز نشست جاری) پس از تغییر رمز
+  const activeSessions = await db.collection("active_sessions").find({ userId: user._id }).toArray();
+  const sessionsToRevoke = activeSessions.filter((s: any) => s.token !== token);
+  if (sessionsToRevoke.length > 0) {
+    await db.collection("revoked_tokens").insertMany(sessionsToRevoke.map((s: any) => ({
+      token: s.token,
+      revokedAt: new Date().toISOString(),
+      reason: "ابطال نشست‌های دیگر پس از تغییر رمز عبور توسط کاربر"
+    })));
+    await db.collection("active_sessions").deleteMany({ _id: { $in: sessionsToRevoke.map((s: any) => s._id) } });
+  }
+
+  await logAuditEvent({
+    userId: user._id,
+    username: user.username,
+    userRole: user.role || "کارمند",
+    action: `تغییر رمز عبور توسط خود کاربر '${user.username}'`,
+    eventType: AFTA_LOG_EVENT_TYPES.AUTH_FINAL_OUTCOME,
+    resource: "auth/change-password",
+    result: "SUCCESS",
+    ip, userAgent,
+    details: {
+      requestType: "تغییر رمز عبور",
+      requestResult: "موفق",
+      revokedOtherSessions: sessionsToRevoke.length
+    }
+  });
+
+  return c.json({ success: true, message: "رمز عبور با موفقیت تغییر یافت." });
 });
 
 // GET /api/auth/me  (نیاز به توکن دارد)
@@ -663,11 +933,32 @@ router.get("/me", async (c) => {
 
   const activeSession = await db.collection("active_sessions").findOne({ token });
   const isUserActiveHeader = c.req.header("X-User-Active");
-  if (activeSession && isUserActiveHeader !== "false") {
-    await db.collection("active_sessions").updateOne(
-      { token },
-      { $set: { lastActivity: new Date().toISOString() } }
-    ).catch(() => {});
+
+  // 🌟 الزام افتا FTA_SSL.3.1: اعمال انقضای عدم فعالیت روی همین نقطه پایش نشست نیز انجام می‌شود
+  // تا حتی اگر پایش سمت کاربر (مثلاً تب پس‌زمینه) با تأخیر اجرا شود، خودِ سرور نشست غیرفعال را ببندد.
+  if (activeSession) {
+    const idleTimeoutMin = await resolveIdleTimeoutMinutes(db, user);
+    const lastActivityTime = activeSession.lastActivity ? new Date(activeSession.lastActivity).valueOf() : Date.now();
+    const idleMinutes = (Date.now() - lastActivityTime) / (60 * 1000);
+
+    if (idleMinutes > idleTimeoutMin) {
+      const reportMin = await terminateIdleSession(db, {
+        token,
+        user,
+        idleMinutes,
+        idleTimeoutMin,
+        ip: c.req.header("x-forwarded-for") || "127.0.0.1",
+        userAgent: c.req.header("user-agent") || undefined,
+      });
+      return c.json({ success: false, message: `نشست شما به دلیل ${reportMin} دقیقه عدم فعالیت به صورت سیستمی خاتمه یافت. لطفاً دوباره وارد شوید.` }, 401);
+    }
+
+    if (isUserActiveHeader !== "false") {
+      await db.collection("active_sessions").updateOne(
+        { token },
+        { $set: { lastActivity: new Date().toISOString() } }
+      ).catch(() => {});
+    }
   }
 
   const { password: _, ...safeUser } = user;

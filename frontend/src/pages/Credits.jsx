@@ -308,7 +308,7 @@ export default function Credits() {
       };
 
       if (editingAgr) {
-        await api.put(`/api/credits/agreements/${editingAgr}`, payload);
+        await api.post(`/api/credits/agreements/${editingAgr}`, payload);
         setAlertMsg({ type: "success", text: "موافقت‌نامه با موفقیت ویرایش شد" });
       } else {
         await api.post("/api/credits/agreements", payload);
@@ -326,7 +326,7 @@ export default function Credits() {
   const handleAgrDelete = async (id) => {
     if (!confirm("آیا از حذف این موافقت‌نامه اطمینان دارید؟")) return;
     try {
-      await api.delete(`/api/credits/agreements/${id}`);
+      await api.post(`/api/credits/agreements/${id}` + "/delete");
       setAlertMsg({ type: "success", text: "موافقت‌نامه با موفقیت حذف شد" });
       fetchData();
     } catch (err) {
@@ -366,7 +366,7 @@ export default function Credits() {
       };
 
       if (editingReq) {
-        await api.put(`/api/credits/requests/${editingReq}`, payload);
+        await api.post(`/api/credits/requests/${editingReq}`, payload);
         setAlertMsg({ type: "success", text: "درخواست وجه با موفقیت ویرایش شد" });
       } else {
         await api.post("/api/credits/requests", payload);
@@ -412,7 +412,7 @@ export default function Credits() {
       };
 
       if (editingReq) {
-        await api.put(`/api/credits/requests/${editingReq}`, payload);
+        await api.post(`/api/credits/requests/${editingReq}`, payload);
         setAlertMsg({ type: "success", text: "درخواست وجه با موفقیت ارسال و ویرایش شد" });
       } else {
         await api.post("/api/credits/requests", payload);
@@ -431,7 +431,7 @@ export default function Credits() {
   const handleReqDelete = async (id) => {
     if (!confirm("آیا از حذف این درخواست وجه اطمینان دارید؟")) return;
     try {
-      await api.delete(`/api/credits/requests/${id}`);
+      await api.post(`/api/credits/requests/${id}` + "/delete");
       setAlertMsg({ type: "success", text: "درخواست وجه با موفقیت حذف شد" });
       fetchData();
     } catch (err) {
@@ -471,7 +471,7 @@ export default function Credits() {
       };
 
       if (editingAlloc) {
-        await api.put(`/api/credits/allocations/${editingAlloc}`, payload);
+        await api.post(`/api/credits/allocations/${editingAlloc}`, payload);
         setAlertMsg({ type: "success", text: "تخصیص با موفقیت ویرایش شد" });
       } else {
         await api.post("/api/credits/allocations", payload);
@@ -489,7 +489,7 @@ export default function Credits() {
   const handleAllocDelete = async (id) => {
     if (!confirm("آیا از حذف این تخصیص اعتبار اطمینان دارید؟")) return;
     try {
-      await api.delete(`/api/credits/allocations/${id}`);
+      await api.post(`/api/credits/allocations/${id}` + "/delete");
       setAlertMsg({ type: "success", text: "تخصیص با موفقیت حذف شد" });
       fetchData();
     } catch (err) {
@@ -529,7 +529,7 @@ export default function Credits() {
       };
 
       if (editingDel) {
-        await api.put(`/api/credits/delegations/${editingDel}`, payload);
+        await api.post(`/api/credits/delegations/${editingDel}`, payload);
         setAlertMsg({ type: "success", text: "ابلاغ اعتبار با موفقیت ویرایش شد" });
       } else {
         await api.post("/api/credits/delegations", payload);
@@ -547,7 +547,7 @@ export default function Credits() {
   const handleDelDelete = async (id) => {
     if (!confirm("آیا از حذف این ابلاغ اعتبار اطمینان دارید؟")) return;
     try {
-      await api.delete(`/api/credits/delegations/${id}`);
+      await api.post(`/api/credits/delegations/${id}` + "/delete");
       setAlertMsg({ type: "success", text: "ابلاغ با موفقیت حذف شد" });
       fetchData();
     } catch (err) {

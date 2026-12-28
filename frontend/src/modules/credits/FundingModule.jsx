@@ -123,7 +123,7 @@ export default function FundingModule() {
   const deleteReq = async (id) => {
     if (!window.confirm("آیا از حذف این درخواست تأمین اعتبار اطمینان دارید؟")) return;
     try {
-      await api.delete(`/api/credits/funding/requests/${id}`);
+      await api.post(`/api/credits/funding/requests/${id}` + "/delete");
       setAlertMsg({ type: "success", text: "درخواست تأمین اعتبار حذف شد" });
       fetchData();
     } catch (e) {

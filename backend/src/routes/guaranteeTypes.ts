@@ -111,7 +111,7 @@ router.post("/", async (c) => {
 });
 
 // PUT /api/guarantee-types/:id - Update guarantee type
-router.put("/:id", async (c) => {
+router.post("/:id", async (c) => {
   try {
     const id = c.req.param("id");
     if (!ObjectId.isValid(id)) {
@@ -173,7 +173,7 @@ router.put("/:id", async (c) => {
 });
 
 // DELETE /api/guarantee-types/:id - Delete guarantee type
-router.delete("/:id", async (c) => {
+router.post("/:id/delete", async (c) => {
   try {
     const id = c.req.param("id");
     if (!ObjectId.isValid(id)) {

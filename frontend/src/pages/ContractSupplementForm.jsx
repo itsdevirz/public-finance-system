@@ -327,7 +327,7 @@ export default function ContractSupplementForm() {
     try {
       if (selectedId) {
         // Edit mode
-        const res = await api.put(`/api/contract-supplements/${selectedId}`, form);
+        const res = await api.post(`/api/contract-supplements/${selectedId}`, form);
         if (res.data?.success) {
           alert("اطلاعات متمم با موفقیت بروزرسانی شد.");
           fetchSupplements();
@@ -352,7 +352,7 @@ export default function ContractSupplementForm() {
     if (!confirm("آیا از حذف این متمم مطمئن هستید؟")) return;
 
     try {
-      const res = await api.delete(`/api/contract-supplements/${selectedId}`);
+      const res = await api.post(`/api/contract-supplements/${selectedId}` + "/delete");
       if (res.data?.success) {
         alert("متمم حذف شد.");
         fetchSupplements();

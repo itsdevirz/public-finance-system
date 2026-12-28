@@ -31,6 +31,21 @@ const VIEW_META = {
   reports:    { title: "گزارش‌های انبار",     desc: "گزارش‌های موجودی لحظه‌ای، بحرانی، کاردکس و عملیات", icon: BarChart3 },
 };
 
+// ★ نشانگر فیلد اجباری (الزام بازرسی افتا): ستاره سرخ = فیلد الزامی برای فعال شدن دکمهٔ «ذخیره»
+function Req() {
+  return <span className="text-rose-600 font-bold mr-0.5" title="فیلد الزامی" aria-label="فیلد الزامی">*</span>;
+}
+
+// راهنمای فیلدهای اجباری؛ کنار دکمهٔ ذخیرهٔ هر فرم نمایش داده می‌شود
+function RequiredHint() {
+  return (
+    <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+      <span className="text-rose-600 font-bold">*</span>
+      <span>فیلدهای الزامی برای ذخیره</span>
+    </span>
+  );
+}
+
 export default function Warehouse() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -183,16 +198,17 @@ export default function Warehouse() {
           <Button variant="outline" size="sm" onClick={() => handleDeleteConfig("items")} disabled={!selectedId} className="text-destructive gap-1"><Trash2 className="h-4 w-4" /> حذف کالا</Button>
         </div>
         {saved && <span className="text-xs text-emerald-600">✓ با موفقیت ذخیره شد</span>}
+        <RequiredHint />
       </div>
 
       <Card>
         <CardContent className="pt-4 grid grid-cols-2 gap-4 md:grid-cols-4 text-right" dir="rtl">
           <div>
-            <Label className="text-xs font-semibold">کد کالا</Label>
+            <Label className="text-xs font-semibold">کد کالا <Req /></Label>
             <Input value={form.code || ""} onChange={e => setField("code", e.target.value)} className="h-8 text-sm mt-1 font-mono" placeholder="IT-101" />
           </div>
           <div>
-            <Label className="text-xs font-semibold">نام کالا</Label>
+            <Label className="text-xs font-semibold">نام کالا <Req /></Label>
             <Input value={form.name || ""} onChange={e => setField("name", e.target.value)} className="h-8 text-sm mt-1" placeholder="کیبورد فراسو" />
           </div>
           <div>
@@ -285,16 +301,17 @@ export default function Warehouse() {
           <Button variant="outline" size="sm" onClick={() => handleDeleteConfig("warehouses")} disabled={!selectedId} className="text-destructive gap-1"><Trash2 className="h-4 w-4" /> حذف انبار</Button>
         </div>
         {saved && <span className="text-xs text-emerald-600">✓ با موفقیت ذخیره شد</span>}
+        <RequiredHint />
       </div>
 
       <Card>
         <CardContent className="pt-4 grid grid-cols-2 gap-4 md:grid-cols-4 text-right" dir="rtl">
           <div>
-            <Label className="text-xs font-semibold">کد انبار</Label>
+            <Label className="text-xs font-semibold">کد انبار <Req /></Label>
             <Input value={form.code || ""} onChange={e => setField("code", e.target.value)} className="h-8 text-sm mt-1 font-mono" placeholder="WH-01" />
           </div>
           <div>
-            <Label className="text-xs font-semibold">نام انبار</Label>
+            <Label className="text-xs font-semibold">نام انبار <Req /></Label>
             <Input value={form.name || ""} onChange={e => setField("name", e.target.value)} className="h-8 text-sm mt-1" placeholder="انبار مرکزی ملزومات" />
           </div>
           <div>
@@ -389,6 +406,7 @@ export default function Warehouse() {
           </Button>
         </div>
         {saved && <span className="text-xs text-emerald-600 font-medium">✓ با موفقیت ذخیره شد</span>}
+        <RequiredHint />
       </div>
 
       <Card>
@@ -408,7 +426,7 @@ export default function Warehouse() {
             </div>
 
             <div>
-              <Label className="text-xs font-semibold">شماره رسید انبار</Label>
+              <Label className="text-xs font-semibold">شماره رسید انبار <Req /></Label>
               <Input value={form.receiptCode || ""} onChange={e => setField("receiptCode", e.target.value)} className="h-9 text-sm mt-1 font-mono text-left" placeholder="REC-1403-01" />
             </div>
 
@@ -423,12 +441,12 @@ export default function Warehouse() {
             </div>
 
             <div>
-              <Label className="text-xs font-semibold">انتخاب کالا</Label>
+              <Label className="text-xs font-semibold">انتخاب کالا <Req /></Label>
               <SearchableSelect value={form.itemCode} onChange={v => setField("itemCode", v)} options={itemsOptions} placeholder="کد یا نام کالا..." />
             </div>
 
             <div>
-              <Label className="text-xs font-semibold">تعداد ورود کالا</Label>
+              <Label className="text-xs font-semibold">تعداد ورود کالا <Req /></Label>
               <Input type="number" value={form.quantity || ""} onChange={e => setField("quantity", Number(e.target.value))} className="h-9 text-sm mt-1 font-mono text-left" placeholder="0" />
             </div>
 
@@ -605,6 +623,7 @@ export default function Warehouse() {
           </Button>
         </div>
         {saved && <span className="text-xs text-emerald-600 font-medium">✓ با موفقیت ذخیره شد</span>}
+        <RequiredHint />
       </div>
 
       <Card>
@@ -624,7 +643,7 @@ export default function Warehouse() {
             </div>
 
             <div>
-              <Label className="text-xs font-semibold">شماره حواله انبار</Label>
+              <Label className="text-xs font-semibold">شماره حواله انبار <Req /></Label>
               <Input value={form.issueCode || ""} onChange={e => setField("issueCode", e.target.value)} className="h-9 text-sm mt-1 font-mono text-left" placeholder="ISS-1403-01" />
             </div>
 
@@ -639,12 +658,12 @@ export default function Warehouse() {
             </div>
 
             <div>
-              <Label className="text-xs font-semibold">کالا</Label>
+              <Label className="text-xs font-semibold">کالا <Req /></Label>
               <SearchableSelect value={form.itemCode} onChange={v => setField("itemCode", v)} options={itemsOptions} placeholder="انتخاب کالا..." />
             </div>
 
             <div>
-              <Label className="text-xs font-semibold">تعداد خروجی</Label>
+              <Label className="text-xs font-semibold">تعداد خروجی <Req /></Label>
               <Input type="number" value={form.quantity || ""} onChange={e => setField("quantity", Number(e.target.value))} className="h-9 text-sm mt-1 font-mono text-left" placeholder="0" />
             </div>
 
@@ -848,6 +867,7 @@ export default function Warehouse() {
           </Button>
         </div>
         {saved && <span className="text-xs text-emerald-600 font-medium">✓ با موفقیت ذخیره شد</span>}
+        <RequiredHint />
       </div>
 
       <div className="grid gap-4 md:grid-cols-3" dir="rtl">
@@ -857,7 +877,7 @@ export default function Warehouse() {
             <h3 className="text-sm font-bold text-primary mb-2">ثبت تقاضای جدید کالا</h3>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label className="text-xs font-semibold">کد درخواست</Label>
+                <Label className="text-xs font-semibold">کد درخواست <Req /></Label>
                 <Input value={form.requestCode || ""} onChange={e => setField("requestCode", e.target.value)} className="h-9 text-sm mt-1 font-mono text-left" placeholder="REQ-003" />
               </div>
 
@@ -889,12 +909,12 @@ export default function Warehouse() {
               </div>
 
               <div>
-                <Label className="text-xs font-semibold font-bold text-emerald-700">انتخاب کالا</Label>
+                <Label className="text-xs font-semibold font-bold text-emerald-700">انتخاب کالا <Req /></Label>
                 <SearchableSelect value={form.itemCode} onChange={v => setField("itemCode", v)} options={itemsOptions} placeholder="کد یا نام کالا..." />
               </div>
 
               <div>
-                <Label className="text-xs font-semibold font-bold text-emerald-700">تعداد مورد نیاز</Label>
+                <Label className="text-xs font-semibold font-bold text-emerald-700">تعداد مورد نیاز <Req /></Label>
                 <Input type="number" value={form.quantity || ""} onChange={e => setField("quantity", Number(e.target.value))} className="h-9 text-sm mt-1 font-mono text-left" placeholder="0" />
               </div>
 
@@ -1080,6 +1100,7 @@ export default function Warehouse() {
           </Button>
         </div>
         {saved && <span className="text-xs text-emerald-600 font-medium">✓ با موفقیت ذخیره شد</span>}
+        <RequiredHint />
       </div>
 
       <div className="grid gap-4 md:grid-cols-3" dir="rtl">
@@ -1089,27 +1110,27 @@ export default function Warehouse() {
             <h3 className="text-sm font-bold text-primary mb-2">ثبت حواله انتقال جدید</h3>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label className="text-xs font-semibold">کد سند انتقال</Label>
+                <Label className="text-xs font-semibold">کد سند انتقال <Req /></Label>
                 <Input value={form.transferCode || ""} onChange={e => setField("transferCode", e.target.value)} className="h-9 text-sm mt-1 font-mono text-left" placeholder="TR-002" />
               </div>
 
               <div>
-                <Label className="text-xs font-semibold font-bold text-emerald-700">انتخاب کالا</Label>
+                <Label className="text-xs font-semibold font-bold text-emerald-700">انتخاب کالا <Req /></Label>
                 <SearchableSelect value={form.itemCode} onChange={v => setField("itemCode", v)} options={itemsOptions} placeholder="کد یا نام کالا..." />
               </div>
 
               <div>
-                <Label className="text-xs font-semibold text-blue-700">انبار مبدا (فرستنده)</Label>
+                <Label className="text-xs font-semibold text-blue-700">انبار مبدا (فرستنده) <Req /></Label>
                 <SearchableSelect value={form.fromStoreCode} onChange={v => setField("fromStoreCode", v)} options={storesOptions} placeholder="از کدام انبار..." />
               </div>
 
               <div>
-                <Label className="text-xs font-semibold text-blue-700">انبار مقصد (گیرنده)</Label>
+                <Label className="text-xs font-semibold text-blue-700">انبار مقصد (گیرنده) <Req /></Label>
                 <SearchableSelect value={form.toStoreCode} onChange={v => setField("toStoreCode", v)} options={storesOptions} placeholder="به کدام انبار..." />
               </div>
 
               <div>
-                <Label className="text-xs font-semibold font-bold text-emerald-700">تعداد انتقال</Label>
+                <Label className="text-xs font-semibold font-bold text-emerald-700">تعداد انتقال <Req /></Label>
                 <Input type="number" value={form.quantity || ""} onChange={e => setField("quantity", Number(e.target.value))} className="h-9 text-sm mt-1 font-mono text-left" placeholder="0" />
               </div>
 
@@ -1363,7 +1384,7 @@ export default function Warehouse() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <Label className="text-xs font-semibold">انتخاب کالا</Label>
+                      <Label className="text-xs font-semibold">انتخاب کالا <Req /></Label>
                       <SearchableSelect
                         value={countForm.itemCode}
                         onChange={v => setCountForm(cf => ({ ...cf, itemCode: v }))}
@@ -1619,16 +1640,17 @@ export default function Warehouse() {
           <Button variant="outline" size="sm" onClick={() => handleDeleteConfig("suppliers")} disabled={!selectedId} className="text-destructive gap-1"><Trash2 className="h-4 w-4" /> حذف</Button>
         </div>
         {saved && <span className="text-xs text-emerald-600">✓ با موفقیت ذخیره شد</span>}
+        <RequiredHint />
       </div>
 
       <Card>
         <CardContent className="pt-4 grid grid-cols-2 gap-4 md:grid-cols-4 text-right" dir="rtl">
           <div>
-            <Label className="text-xs font-semibold">کد تامین‌کننده</Label>
+            <Label className="text-xs font-semibold">کد تامین‌کننده <Req /></Label>
             <Input value={form.code || ""} onChange={e => setField("code", e.target.value)} className="h-8 text-sm mt-1 font-mono" placeholder="S-03" />
           </div>
           <div>
-            <Label className="text-xs font-semibold">نام تامین‌کننده</Label>
+            <Label className="text-xs font-semibold">نام تامین‌کننده <Req /></Label>
             <Input value={form.name || ""} onChange={e => setField("name", e.target.value)} className="h-8 text-sm mt-1" placeholder="..." />
           </div>
           <div>
@@ -2650,17 +2672,18 @@ export default function Warehouse() {
           </Button>
         </div>
         {saved && <span className="text-xs text-emerald-600 font-medium">✓ با موفقیت ذخیره شد</span>}
+        <RequiredHint />
       </div>
 
       <Card>
         <CardContent className="pt-5 px-6 pb-5 space-y-4 text-right" dir="rtl">
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
             <div>
-              <Label className="text-xs font-semibold font-bold text-emerald-700">کد پرسنلی</Label>
+              <Label className="text-xs font-semibold font-bold text-emerald-700">کد پرسنلی <Req /></Label>
               <Input value={form.code || ""} onChange={e => setField("code", e.target.value)} className="h-9 text-sm mt-1 font-mono text-left" placeholder="EMP-004" />
             </div>
             <div>
-              <Label className="text-xs font-semibold font-bold text-emerald-700">نام و نام خانوادگی</Label>
+              <Label className="text-xs font-semibold font-bold text-emerald-700">نام و نام خانوادگی <Req /></Label>
               <Input value={form.name || ""} onChange={e => setField("name", e.target.value)} className="h-9 text-sm mt-1" placeholder="زهرا علوی" />
             </div>
             <div>

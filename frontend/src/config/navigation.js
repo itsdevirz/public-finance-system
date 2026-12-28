@@ -174,6 +174,7 @@ export const TOP_NAV = [
   {
     to: "/system-management", label: "امکانات", num: 4, subItems: [
       { to: "/system-management/users", label: "تعریف کاربر" },
+      { to: "/system-management/change-password", label: "تغییر رمز عبور" },
       { to: "/system-management/audit-logs", label: "ثبت نشان‌ها" },
       { to: "/system-management/financial-details", label: "مشخصات ذیحسابی" },
       { to: "/system-management/settings", label: "تنظیمات" },
@@ -240,16 +241,9 @@ export const TOP_NAV = [
     ]
   },
 
-  // ۷ — دستیار هوش مصنوعی
+  // ۷ — سیستم حقوق و دستمزد
   {
-    to: "/ai", label: "دستیار هوشمند مالی (AI)", num: 7, subItems: [
-      { to: "/ai/chat", label: "گفتگو با دستیار" },
-    ],
-  },
-
-  // ۸ — سیستم حقوق و دستمزد
-  {
-    to: "/payroll", label: "سیستم حقوق و دستمزد", num: 8, subItems: [
+    to: "/payroll", label: "سیستم حقوق و دستمزد", num: 7, subItems: [
       {
         to: "/payroll/administrative", label: "واحد اداری (امور اداری و پرسنلی)", children: [
           { to: "/payroll/dashboard", label: "داشبورد اداری حقوق" },
@@ -296,9 +290,9 @@ export const TOP_NAV = [
     ],
   },
 
-  // ۹ — سیستم انبار
+  // ۸ — سیستم انبار
   {
-    to: "/warehouse", label: "سیستم انبار", num: 9, subItems: [
+    to: "/warehouse", label: "سیستم انبار", num: 8, subItems: [
       { to: "/warehouse/dashboard", label: "داشبورد انبار" },
       { to: "/warehouse/items", label: "مدیریت کالاها" },
       { to: "/warehouse/stores", label: "مدیریت انبارها" },
@@ -313,9 +307,9 @@ export const TOP_NAV = [
     ],
   },
 
-  // ۱۰ — سیستم اموال
+  // ۹ — سیستم اموال
   {
-    to: "/assets", label: "سیستم اموال", num: 10, subItems: [
+    to: "/assets", label: "سیستم اموال", num: 9, subItems: [
       { to: "/assets/dashboard", label: "داشبورد اموال" },
       {
         to: "/assets/basic-info", label: "اطلاعات پایه", children: [
@@ -360,6 +354,56 @@ export const TOP_NAV = [
     ],
   },
 ];
+
+// ─── کنترل دسترسی منوها ──────────────────────────────────────────────────────
+// ★ الزام بازرسی افتا (مورد ۱۲): گزینه‌ای که کاربر مجاز به دیدنش نیست، نباید
+// حتی در فهرست منوی رابط کاربری (UI) ظاهر شود؛ نه اینکه پس از کلیک، «عدم دسترسی» بدهد.
+
+// دسترسی به بخش «ثبت نشان‌ها» (لاگ‌های ممیزی): فقط مدیر سیستم یا دارندهٔ مجوز اختصاصی
+export function canViewAuditLogs(user) {
+  if (!user) return false;
+  const role = user.role;
+  const permissions = user.permissions || {};
+  return (
+    role === "admin" ||
+    role === "مدیر سیستم" ||
+    permissions["audit.view"] === true ||
+    permissions["audit.read"] === true ||
+    permissions["audit_logs"] === true
+  );
+}
+
+// ★ الزام بازرسی افتا (مورد ۲۳): کاربر غیرمدیر نباید به تنظیمات مدیریتی دسترسی داشته باشد.
+export function isSystemAdmin(user) {
+  if (!user) return false;
+  return user.role === "admin" || user.role === "مدیر سیستم";
+}
+
+// نگاشت مسیر → تابع بررسی دسترسی؛ هر مسیری که اینجا نباشد برای همه قابل دیدن است.
+const MENU_ACCESS_RULES = {
+  "/system-management/audit-logs": (user) => canViewAuditLogs(user),
+  "/system-management/settings": (user) => isSystemAdmin(user),
+  "/system-management/users": (user) => isSystemAdmin(user),
+};
+
+// فیلتر بازگشتی فهرست منوها بر اساس دسترسی کاربر؛ آیتم‌های غیرمجاز کاملاً حذف می‌شوند.
+export function filterMenuItemsByAccess(items, user) {
+  if (!Array.isArray(items)) return items;
+  return items
+    .filter((item) => {
+      const check = MENU_ACCESS_RULES[item.to];
+      return !check || check(user);
+    })
+    .map((item) => {
+      if (item.children?.length) {
+        return { ...item, children: filterMenuItemsByAccess(item.children, user) };
+      }
+      if (item.subItems?.length) {
+        return { ...item, subItems: filterMenuItemsByAccess(item.subItems, user) };
+      }
+      return item;
+    });
+}
 
 // ─── helper functions ────────────────────────────────────────────────────────
 export function flattenMenuItems(items, acc = []) {

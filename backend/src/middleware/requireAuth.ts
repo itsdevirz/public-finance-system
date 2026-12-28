@@ -1,9 +1,36 @@
 import { createMiddleware } from "hono/factory";
 import { verifyToken } from "../lib/auth.js";
 import { getDb } from "../db/index.js";
-import { ObjectId } from "mongodb";
-import { logAuditEvent, AFTA_LOG_EVENT_TYPES } from "../lib/auditLogger.js";
+import { ObjectId, type Db } from "mongodb";
 import { getAuthTokenFromCookieOrHeader } from "../lib/cookieHelper.js";
+import { resolveIdleTimeoutMinutes, terminateIdleSession } from "../lib/sessionHelper.js";
+
+/**
+ * Performance: cache the global session idle-timeout policy for a short window.
+ * It changes rarely, yet it used to be read from system_settings on every
+ * authenticated request that had an active session.
+ */
+let _idlePolicyCache: { value: number; expiresAt: number } | null = null;
+const IDLE_POLICY_CACHE_TTL_MS = 30 * 1000;
+
+async function getGlobalIdleTimeoutMinutes(db: Db): Promise<number> {
+  const now = Date.now();
+  if (_idlePolicyCache && now < _idlePolicyCache.expiresAt) {
+    return _idlePolicyCache.value;
+  }
+  const setting = await db.collection("system_settings").findOne({ key: "security_policy" });
+  const value = setting?.value?.sessionPolicy?.idleTimeoutMinutes || 30;
+  _idlePolicyCache = { value, expiresAt: now + IDLE_POLICY_CACHE_TTL_MS };
+  return value;
+}
+
+/**
+ * Performance: do not write the session's lastActivity timestamp on every
+ * single request. Refreshing it at most once per window keeps the idle-timeout
+ * logic accurate (the client keep-alive runs every 30s) while removing a
+ * database write from the vast majority of requests.
+ */
+const ACTIVITY_WRITE_THROTTLE_MS = 15 * 1000;
 
 export const requireAuth = createMiddleware(async (c, next) => {
   const isAuditFailureEndpoint = c.req.path.includes("/security/audit-failure");
@@ -26,8 +53,21 @@ export const requireAuth = createMiddleware(async (c, next) => {
 
   try {
     const db = getDb();
-    const userId = new ObjectId(payload.sub);
-    const user = await db.collection("users").findOne({ _id: userId });
+
+    let userId: ObjectId;
+    try {
+      userId = new ObjectId(payload.sub);
+    } catch (_) {
+      return c.json({ success: false, message: "توکن نامعتبر یا منقضی شده است" }, 401);
+    }
+
+    // 🌟 Performance: the user, revocation and active-session lookups are
+    // independent, so run them concurrently instead of one after another.
+    const [user, revokedSession, activeSession] = await Promise.all([
+      db.collection("users").findOne({ _id: userId }),
+      db.collection("revoked_tokens").findOne({ token: rawToken }),
+      db.collection("active_sessions").findOne({ token: rawToken }),
+    ]);
 
     if (!user) {
       return c.json({ success: false, message: "کاربر یافت نشد" }, 401);
@@ -57,54 +97,29 @@ export const requireAuth = createMiddleware(async (c, next) => {
       }
     }
 
-    // Token Revocation & Active Session Idle Timeout check
-    const revokedSession = await db.collection("revoked_tokens").findOne({ token: rawToken });
+    // Token Revocation check
     if (revokedSession) {
       return c.json({ success: false, message: "نشست شما باطل شده است. لطفاً دوباره وارد شوید." }, 401);
     }
 
-    const activeSession = await db.collection("active_sessions").findOne({ token: rawToken });
+    // Active Session Idle Timeout check
     if (activeSession) {
-      const secPolicySetting = await db.collection("system_settings").findOne({ key: "security_policy" });
-      const globalIdleTimeout = secPolicySetting?.value?.sessionPolicy?.idleTimeoutMinutes || 30;
+      const globalIdleTimeout = await getGlobalIdleTimeoutMinutes(db);
 
       // 🌟 الزام افتا: تعیین زمان غیرفعال بودن برای کاربر مشخص یا پیش‌فرض سیستم
-      const userDoc = await db.collection("users").findOne({ _id: new ObjectId(user._id) });
-      const idleTimeoutMin = (userDoc && typeof userDoc.idleTimeoutMinutes === "number" && userDoc.idleTimeoutMinutes > 0)
-        ? userDoc.idleTimeoutMinutes
-        : globalIdleTimeout;
+      const idleTimeoutMin = await resolveIdleTimeoutMinutes(db, user, globalIdleTimeout);
 
       const lastActivityTime = activeSession.lastActivity ? new Date(activeSession.lastActivity).valueOf() : Date.now();
       const idleMinutes = (Date.now() - lastActivityTime) / (60 * 1000);
 
       if (idleMinutes > idleTimeoutMin) {
-        await db.collection("revoked_tokens").insertOne({
+        const reportMin = await terminateIdleSession(db, {
           token: rawToken,
-          revokedAt: new Date().toISOString(),
-          reason: `خاتمه خودکار نشست غیرفعال کاربر '${user.username}' پس از ${Math.round(idleMinutes)} دقیقه عدم فعالیت (حد مجاز: ${idleTimeoutMin} دقیقه)`
-        });
-        await db.collection("active_sessions").deleteOne({ token: rawToken });
-
-        const reportMin = Math.max(1, Math.round(idleMinutes));
-        await logAuditEvent({
-          userId: user._id,
-          username: user.username,
-          userRole: user.role,
-          action: `به دلیل ${reportMin} دقیقه عدم فعالیت به صورت سیستمی نشست کاربر '${user.username}' خاتمه یافت`,
-          eventType: AFTA_LOG_EVENT_TYPES.INACTIVE_SESSION_TERMINATED_BY_LOCK,
-          resource: "active_sessions",
-          result: "FAILURE",
+          user,
+          idleMinutes,
+          idleTimeoutMin,
           ip: c.req.header("x-forwarded-for") || "127.0.0.1",
           userAgent: c.req.header("user-agent"),
-          errorCode: 401,
-          details: {
-            username: user.username,
-            idleMinutes: reportMin,
-            configuredIdleTimeoutMinutes: idleTimeoutMin,
-            idleTimeoutUnit: "دقیقه",
-            isUserSpecific: !!userDoc?.idleTimeoutMinutes,
-            aftaClause: "8-2-3"
-          }
         });
 
         return c.json({
@@ -114,7 +129,7 @@ export const requireAuth = createMiddleware(async (c, next) => {
       } else {
         // Update last activity timestamp ONLY if user interaction occurred (X-User-Active is not "false")
         const isUserActiveHeader = c.req.header("X-User-Active");
-        if (isUserActiveHeader !== "false") {
+        if (isUserActiveHeader !== "false" && (Date.now() - lastActivityTime) > ACTIVITY_WRITE_THROTTLE_MS) {
           await db.collection("active_sessions").updateOne(
             { token: rawToken },
             { $set: { lastActivity: new Date().toISOString() } }
@@ -129,7 +144,7 @@ export const requireAuth = createMiddleware(async (c, next) => {
       role: user.role || payload.role || "حسابدار",
       permissions: user.permissions || {},
     });
-    
+
     await next();
   } catch (err) {
     return c.json({ success: false, message: "خطا در احراز هویت سرور" }, 500);

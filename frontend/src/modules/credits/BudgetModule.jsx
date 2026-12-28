@@ -119,7 +119,7 @@ export default function BudgetModule() {
   const handleStatusChange = async (agreementId, newStatus) => {
     try {
       setLoading(true);
-      await api.put(`/api/credits/agreements/${agreementId}`, { status: newStatus });
+      await api.post(`/api/credits/agreements/${agreementId}`, { status: newStatus });
       setAlertMsg({ type: "success", text: "وضعیت بودجه با موفقیت به‌روزرسانی شد" });
       fetchData();
     } catch (e) {
@@ -187,7 +187,7 @@ export default function BudgetModule() {
       };
 
       if (editingAgr) {
-        await api.put(`/api/credits/agreements/${editingAgr._id}`, payload);
+        await api.post(`/api/credits/agreements/${editingAgr._id}`, payload);
         setAlertMsg({ type: "success", text: "بودجه مصوب با موفقیت بروزرسانی شد" });
       } else {
         await api.post("/api/credits/agreements", payload);
@@ -260,7 +260,7 @@ export default function BudgetModule() {
   const deleteAgr = async (id) => {
     if (!window.confirm("آیا از حذف این برنامه بودجه مصوب اطمینان دارید؟")) return;
     try {
-      await api.delete(`/api/credits/agreements/${id}`);
+      await api.post(`/api/credits/agreements/${id}` + "/delete");
       setAlertMsg({ type: "success", text: "مورد با موفقیت حذف شد" });
       fetchData();
     } catch (e) {
@@ -271,7 +271,7 @@ export default function BudgetModule() {
   const deleteAmd = async (id) => {
     if (!window.confirm("آیا از حذف این اصلاحیه بودجه اطمینان دارید؟")) return;
     try {
-      await api.delete(`/api/credits/budget/amendments/${id}`);
+      await api.post(`/api/credits/budget/amendments/${id}` + "/delete");
       setAlertMsg({ type: "success", text: "اصلاحیه با موفقیت حذف شد" });
       fetchData();
     } catch (e) {

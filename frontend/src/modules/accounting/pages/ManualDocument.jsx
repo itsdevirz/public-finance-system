@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { PageShell, PageHeader } from "@/components/layout/PageShell";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,6 +14,7 @@ import {
   Building2
 } from "lucide-react";
 import api from "@/api";
+import { validateAndLogFileUpload } from "@/lib/fileUploadLogger";
 import { useApiCache } from "@/hooks/useApiCache";
 import { encrypt } from "@/lib/crypto";
 import { cn } from "@/lib/utils";
@@ -1318,6 +1319,72 @@ export default function ManualDocument() {
   const [isReadOnly, setIsReadOnly] = useState(false);
   const [loadedDoc, setLoadedDoc] = useState(null);
   const [showTreeModal, setShowTreeModal] = useState(false);
+  // 🌟 مورد ۸ (افتا): پیوست‌های سند حسابداری
+  const [attachments, setAttachments] = useState([]);
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const docAttachmentInputRef = useRef(null);
+
+  // 🌟 مورد ۸ (افتا): بارگذاری واقعی فایل پیوست سند حسابداری
+  // پسوند/حجم اعتبارسنجی و رویداد بارگذاری در ثبت‌نشان‌ها درج می‌شود.
+  const handleDocAttachmentSelected = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingAttachment(true);
+    try {
+      await validateAndLogFileUpload({
+        file,
+        operation: "ADD",
+        dataType: "1",
+        allowedExtensions: [".pdf", ".doc", ".docx", ".jpg", ".jpeg", ".png", ".xlsx", ".xls", ".txt"],
+        maxSizeMb: 10,
+        label: "پیوست سند حسابداری",
+        docId: docId || undefined
+      });
+
+      const content = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("خطا در خواندن فایل"));
+        reader.readAsDataURL(file);
+      });
+
+      setAttachments(prev => ([
+        ...prev,
+        {
+          row_num: prev.length + 1,
+          name: file.name,
+          size: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+          sizeBytes: file.size,
+          mimeType: file.type,
+          content,
+          date: new Date().toLocaleDateString("fa-IR"),
+          uploadedAt: new Date().toISOString()
+        }
+      ]));
+      setMessage({ type: "success", text: `فایل «${file.name}» با موفقیت به پیوست‌های سند افزوده شد.` });
+    } catch (err) {
+      setMessage({ type: "error", text: err.message || "فایل انتخاب‌شده مجاز نیست." });
+    } finally {
+      setUploadingAttachment(false);
+      if (e.target) e.target.value = "";
+    }
+  };
+
+  const handleRemoveDocAttachment = async (idx) => {
+    const target = attachments[idx];
+    try {
+      await validateAndLogFileUpload({
+        file: { name: target?.name || "attachment", size: target?.sizeBytes || 102400 },
+        operation: "DELETE",
+        dataType: "1",
+        allowedExtensions: [".pdf", ".doc", ".docx", ".jpg", ".jpeg", ".png", ".xlsx", ".xls", ".txt"],
+        maxSizeMb: 10,
+        label: "پیوست سند حسابداری",
+        docId: docId || undefined
+      });
+    } catch (_) { /* ادامه می‌دهیم */ }
+    setAttachments(prev => prev.filter((_, i) => i !== idx).map((a, i) => ({ ...a, row_num: i + 1 })));
+  };
 
   const nextTarget = useMemo(() => {
     const step = loadedDoc?.workflowStep || header.workflowStep;
@@ -1525,8 +1592,10 @@ export default function ManualDocument() {
             });
           }
 
-          if (doc.rawRows && doc.rawRows.length > 0) {
-            const sanitizedRows = doc.rawRows.map(r => {
+          // 🌟 مورد ۸ (افتا): بازیابی پیوست‌های ذخیره‌شده سند
+          setAttachments(Array.isArray(doc.rawHeader?.attachments) ? doc.rawHeader.attachments : []);
+
+          if (doc.rawRows && doc.rawRows.length > 0) {            const sanitizedRows = doc.rawRows.map(r => {
               const code = r.subAccount || "";
               const group = code.charAt(0) || "";
               const account = code.substring(0, 3);
@@ -1733,7 +1802,7 @@ export default function ManualDocument() {
       };
 
       const sensitiveState = {
-        header: updatedHeader,
+        header: { ...updatedHeader, attachments },
         rows: rows.map(r => ({
           ...r,
           account_name: getSubAccounts(r.group, r.account).find(s => s.code === r.subAccount)?.title || "",
@@ -1763,7 +1832,7 @@ export default function ManualDocument() {
       };
 
       const res = docId
-        ? await api.put(`/api/documents/${docId}`, payload)
+        ? await api.post(`/api/documents/${docId}`, payload)
         : await api.post("/api/documents", payload);
 
       const savedDocNumber = res.data?.data?.document_number || header.docNo;
@@ -2570,6 +2639,85 @@ export default function ManualDocument() {
                   </span>
                 </div>
               </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* ===== پیوست‌های سند حسابداری (مورد ۸ افتا) ===== */}
+      <div>
+        <Card>
+          <div className="flex items-center justify-between border-b px-3 py-2">
+            <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+              <Plus className="h-3.5 w-3.5" />
+              پیوست‌های سند حسابداری
+            </span>
+            <div className="flex items-center gap-2">
+              <input
+                ref={docAttachmentInputRef}
+                type="file"
+                className="hidden"
+                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.xlsx,.xls,.txt"
+                onChange={handleDocAttachmentSelected}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isReadOnly || uploadingAttachment}
+                onClick={() => docAttachmentInputRef.current?.click()}
+                className="h-8 text-xs gap-1"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {uploadingAttachment ? "در حال بارگذاری..." : "بارگذاری فایل پیوست"}
+              </Button>
+              <span className="text-[10px] text-muted-foreground">
+                پسوندهای مجاز: pdf، doc، docx، jpg، png، xlsx، xls، txt — حداکثر ۱۰ مگابایت
+              </span>
+            </div>
+          </div>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs border-collapse" dir="rtl">
+                <thead>
+                  <tr className="bg-muted/60 border-b text-muted-foreground">
+                    <th className="px-2 py-2 text-center w-12">ردیف</th>
+                    <th className="px-2 py-2 text-right">نام فایل</th>
+                    <th className="px-2 py-2 text-center w-28">حجم</th>
+                    <th className="px-2 py-2 text-center w-36">تاریخ بارگذاری</th>
+                    <th className="px-2 py-2 text-center w-20">عملیات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {attachments.map((att, idx) => (
+                    <tr key={idx} className="border-b last:border-0">
+                      <td className="px-2 py-1.5 text-center font-mono">{idx + 1}</td>
+                      <td className="px-2 py-1.5 text-right font-mono" dir="ltr">{att.name}</td>
+                      <td className="px-2 py-1.5 text-center font-mono">{att.size}</td>
+                      <td className="px-2 py-1.5 text-center font-mono">{att.date}</td>
+                      <td className="px-2 py-1.5 text-center">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          disabled={isReadOnly}
+                          onClick={() => handleRemoveDocAttachment(idx)}
+                          className="h-7 w-7 text-destructive hover:text-destructive/80"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                  {attachments.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="text-center py-6 text-muted-foreground">
+                        هیچ فایل پیوستی برای این سند ثبت نشده است.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </CardContent>
         </Card>

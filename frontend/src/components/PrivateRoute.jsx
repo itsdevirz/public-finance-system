@@ -1,9 +1,10 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 export default function PrivateRoute({ children }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return (
@@ -14,5 +15,15 @@ export default function PrivateRoute({ children }) {
     );
   }
 
-  return user ? children : <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" replace />;
+
+  // 🌟 الزام افتا (مورد ۱۷): اگر برای کاربر «اجبار تغییر رمز عبور در اولین ورود» فعال باشد،
+  // تا زمانی که رمز را تغییر نداده، به‌اجبار به صفحهٔ تغییر رمز هدایت می‌شود.
+  const mustChange = !!user.mustChangePassword;
+  const onChangePasswordPage = location.pathname === "/system-management/change-password";
+  if (mustChange && !onChangePasswordPage) {
+    return <Navigate to="/system-management/change-password" replace />;
+  }
+
+  return children;
 }

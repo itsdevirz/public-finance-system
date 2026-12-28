@@ -186,7 +186,7 @@ export default function ObligationModule() {
       };
 
       if (editingOb) {
-        await api.put(`/api/credits/obligations/${editingOb._id}`, payload);
+        await api.post(`/api/credits/obligations/${editingOb._id}`, payload);
         setAlertMsg({ type: "success", text: "تعهد مالی با موفقیت اصلاح گردید" });
       } else {
         await api.post("/api/credits/obligations", payload);
@@ -228,7 +228,7 @@ export default function ObligationModule() {
 
   const deleteOb = async (id) => {
     try {
-      await api.delete(`/api/credits/obligations/${id}`);
+      await api.post(`/api/credits/obligations/${id}` + "/delete");
       setAlertMsg({ type: "success", text: "تعهد پیش‌نویس حذف گردید" });
       fetchData();
     } catch (e) {

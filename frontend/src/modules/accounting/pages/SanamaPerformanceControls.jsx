@@ -1472,7 +1472,7 @@ export default function SanamaPerformanceControls() {
 
       const targetId = editingItem.raw?._id || editingItem.id;
       if (targetId && String(targetId).length === 24) {
-        await api.put(`/api/credits/definitions/${targetId}`, payload);
+        await api.post(`/api/credits/definitions/${targetId}`, payload);
       }
 
       setModalSuccess("اصلاحات با موفقیت در سناما و دیتابیس اعتبارات ذخیره شد.");

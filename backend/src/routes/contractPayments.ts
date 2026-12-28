@@ -137,7 +137,7 @@ router.post("/", async (c) => {
 });
 
 // PUT /api/contract-payments/:id
-router.put("/:id", async (c) => {
+router.post("/:id", async (c) => {
   try {
     const id = c.req.param("id");
     if (!ObjectId.isValid(id)) return c.json({ success: false, message: "شناسه نامعتبر" }, 400);
@@ -180,7 +180,7 @@ router.put("/:id", async (c) => {
 });
 
 // DELETE /api/contract-payments/:id
-router.delete("/:id", async (c) => {
+router.post("/:id/delete", async (c) => {
   try {
     const id = c.req.param("id");
     if (!ObjectId.isValid(id)) return c.json({ success: false, message: "شناسه نامعتبر" }, 400);

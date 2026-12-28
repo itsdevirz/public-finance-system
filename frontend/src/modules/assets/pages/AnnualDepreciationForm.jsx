@@ -249,7 +249,7 @@ export default function AnnualDepreciationForm() {
     }
 
     try {
-      const res = await api.delete(`/api/annual-depreciations/${calcResult._id}`);
+      const res = await api.post(`/api/annual-depreciations/${calcResult._id}` + "/delete");
       if (res.data?.success) {
         setCalcResult(null);
         setSelectedRows([]);

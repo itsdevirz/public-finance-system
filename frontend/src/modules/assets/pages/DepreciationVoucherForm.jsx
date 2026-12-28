@@ -247,7 +247,7 @@ export default function DepreciationVoucherForm() {
     }
 
     try {
-      const res = await api.delete(`/api/depreciation-vouchers/${voucherResult._id}`);
+      const res = await api.post(`/api/depreciation-vouchers/${voucherResult._id}` + "/delete");
       if (res.data?.success) {
         setVoucherResult(null);
         setVoucherNumber("خودکار صادر می‌شود");

@@ -27,6 +27,11 @@ const DOC_TYPE_LABEL = {
   REVENUE: "درآمد",
   TRANSFER: "انتقال",
   CLOSING: "اختتامیه",
+  BUDGET_AGREEMENT: "موافقتنامه بودجه",
+  AGREEMENT_INCREASE: "اصلاحیه افزایش موافقتنامه",
+  AGREEMENT_REDUCTION: "اصلاحیه کاهش موافقتنامه",
+  CREDIT_ALLOCATION: "تخصیص اعتبار",
+  CREDIT_RECEIPT: "دریافت اعتبارات",
 };
 const DOC_TYPE_COLOR = {
   PETTY_CASH_PAYMENT: "bg-amber-100 text-amber-700 border-amber-200",
@@ -34,6 +39,11 @@ const DOC_TYPE_COLOR = {
   REVENUE: "bg-emerald-100 text-emerald-700 border-emerald-200",
   TRANSFER: "bg-violet-100 text-violet-700 border-violet-200",
   CLOSING: "bg-slate-100 text-slate-600 border-slate-200",
+  BUDGET_AGREEMENT: "bg-teal-100 text-teal-700 border-teal-200",
+  AGREEMENT_INCREASE: "bg-cyan-100 text-cyan-700 border-cyan-200",
+  AGREEMENT_REDUCTION: "bg-orange-100 text-orange-700 border-orange-200",
+  CREDIT_ALLOCATION: "bg-indigo-100 text-indigo-700 border-indigo-200",
+  CREDIT_RECEIPT: "bg-emerald-100 text-emerald-700 border-emerald-200",
 };
 
 const STATUS_LABEL = {
@@ -842,7 +852,7 @@ export default function DocumentsList() {
   const handleDelete = async (id, docNumber) => {
     if (!window.confirm(`آیا از حذف سند شماره ${docNumber} مطمئن هستید؟`)) return;
     try {
-      await api.delete(`/api/documents/${id}`);
+      await api.post(`/api/documents/${id}` + "/delete");
       setDocs(prev => prev.filter(d => d._id !== id));
       setSelected(null);
     } catch (err) {
@@ -859,7 +869,7 @@ export default function DocumentsList() {
     }
     if (!window.confirm(`آیا از تأیید و نهایی‌سازی سند شماره ${docNumber} مطمئن هستید؟`)) return;
     try {
-      const res = await api.patch(`/api/documents/${id}/confirm`);
+      const res = await api.post(`/api/documents/${id}/confirm`);
       if (res.data?.data) {
         setDocs(prev => prev.map(d => d._id === id ? { ...d, status: "CONFIRMED" } : d));
         setSelected(null);
@@ -974,6 +984,34 @@ export default function DocumentsList() {
     setFilterYear(selectedFiscalYear || "");
     setSearch("");
   }
+
+  // هدایت کاربر به صفحهٔ درست ویرایش بر اساس نوع سند:
+  //  • موافقتنامه → مدیریت اعتبارات / موافقتنامه / ثبت موافقتنامه
+  //  • سند اتوماتیک (بر اساس الگو) → صدور سند اتوماتیک
+  //  • سند دستی (پیش‌فرض) → صدور سند دستی
+  const AGREEMENT_DOC_TYPES = ["BUDGET_AGREEMENT", "AGREEMENT_INCREASE", "AGREEMENT_REDUCTION"];
+  const CREDIT_DOC_ROUTES = {
+    CREDIT_ALLOCATION: "/credits/allocations",
+    CREDIT_RECEIPT: "/credits/verification-realization",
+  };
+  const handleEditDocument = (d) => {
+    if (!d) return;
+    const type = d.document_type;
+    if (AGREEMENT_DOC_TYPES.includes(type)) {
+      const aid = d.agreement_id;
+      navigate(aid ? `/credits/agreements?id=${aid}` : "/credits/agreements");
+      return;
+    }
+    if (CREDIT_DOC_ROUTES[type]) {
+      navigate(CREDIT_DOC_ROUTES[type]);
+      return;
+    }
+    if (d.is_template_derived || d.template_id) {
+      navigate("/document-setup/auto-doc");
+      return;
+    }
+    navigate(`/document-setup/manual-doc?id=${d._id}`);
+  };
 
   const handleCreateManualDoc = () => {
     const targetFY = filterYear || selectedFiscalYear;
@@ -1179,7 +1217,7 @@ export default function DocumentsList() {
                       onWorkflowApprove={handleWorkflowApprove}
                       onRequestReject={(d) => { setRejectingDoc(d); setRejectionReason(""); }}
                       onOpenTree={setTreeDoc}
-                      onEdit={(d) => navigate(`/document-setup/manual-doc?id=${d._id}`)}
+                      onEdit={handleEditDocument}
                       onDelete={handleDelete}
                     />
                   ))}

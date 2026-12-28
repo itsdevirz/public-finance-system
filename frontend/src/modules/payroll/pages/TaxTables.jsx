@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { validateAndLogFileUpload } from "@/lib/fileUploadLogger";
 import {
   ReceiptText, Plus, Pencil, Trash2, Printer, Save, X, Calculator,
   Info, CheckCircle, AlertCircle, ChevronDown, ChevronUp, Download, Upload
@@ -193,11 +194,27 @@ export default function TaxTables() {
     setSuccessMsg("فایل خلاصه فیش و مالیات (WH) با موفقیت تولید و دانلود شد.");
   }
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const file = e.target.files[0];
-    if (file) {
-      setUploadedFile(file);
+    if (!file) return;
+    // 🌟 مورد ۱۴ (افتا): اعتبارسنجی پسوند/حجم فایل مالیات حقوق + ثبت‌نشان
+    try {
+      await validateAndLogFileUpload({
+        file,
+        operation: "IMPORT",
+        dataType: "2",
+        allowedExtensions: [".txt", ".csv"],
+        maxSizeMb: 10,
+        label: "فایل مالیات حقوق"
+      });
+    } catch (err) {
+      setErrorMsg(err.message || "فایل انتخاب‌شده مجاز نیست.");
+      setUploadedFile(null);
+      e.target.value = "";
+      return;
     }
+    setErrorMsg("");
+    setUploadedFile(file);
   };
 
   // پردازش و اعمال فایل مالیاتی برگشتی

@@ -295,7 +295,7 @@ export default function BankStatementFormatSetup() {
     setErrorMsg("");
     try {
       if (selectedId) {
-        const res = await api.patch(`/api/bank-statement-formats/${selectedId}`, form);
+        const res = await api.post(`/api/bank-statement-formats/${selectedId}`, form);
         if (res.data?.success) {
           setSavedSuccess(true);
           fetchFormats();
@@ -319,7 +319,7 @@ export default function BankStatementFormatSetup() {
   const handleDelete = async (id) => {
     if (!window.confirm("آیا از حذف این فرمت صورت‌حساب اطمینان دارید؟")) return;
     try {
-      const res = await api.delete(`/api/bank-statement-formats/${id}`);
+      const res = await api.post(`/api/bank-statement-formats/${id}` + "/delete");
       if (res.data?.success) {
         fetchFormats();
         if (selectedId === id) handleNew();

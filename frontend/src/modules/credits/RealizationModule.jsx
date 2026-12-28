@@ -14,7 +14,6 @@ import {
 import { PersianDatePicker } from "@/components/ui/persian-date-picker";
 import api from "@/api";
 import { validateAndLogFileUpload } from "@/lib/fileUploadLogger";
-import * as XLSX from "xlsx";
 
 function fmtNum(n) {
   if (n === 0 || n == null || isNaN(n)) return "۰";
@@ -406,15 +405,15 @@ export default function RealizationModule() {
         amount: totalReceiptAmount,
         items: detailRows,
         issue_journal_voucher: issueVoucher,
-        status: "confirmed"
+        status: issueVoucher ? "confirmed" : "draft"
       };
 
       const res = await api.post("/api/credits/receipts", payload);
       setAlertMsg({ 
         type: "success", 
         text: issueVoucher 
-          ? `دریافت اعتبار با موفقیت ذخیره شد و سند حسابداری شماره «${res.data?.data?.journal_document_number || "خودکار"}» صادر گردید.`
-          : "دریافت اعتبار با موفقیت ذخیره گردید."
+          ? `دریافت اعتبار ذخیره شد و سند حسابداری شماره «${res.data?.data?.journal_document_number || "خودکار"}» برای گردش تأیید (تنظیم حساب ← رئیس امور مالی ← مدیر مالی و ذیحساب ← رئیس دستگاه) ایجاد گردید.`
+          : "دریافت اعتبار با موفقیت ذخیره گردید (بدون صدور سند)."
       });
 
       // بارگذاری مجدد و ایجاد کد مبنای جدید
@@ -436,7 +435,7 @@ export default function RealizationModule() {
   const handleDeleteReceipt = async (id) => {
     if (!window.confirm("آیا از حذف این دریافت اعتبار اطمینان دارید؟")) return;
     try {
-      await api.delete(`/api/credits/receipts/${id}`);
+      await api.post(`/api/credits/receipts/${id}` + "/delete");
       setAlertMsg({ type: "success", text: "دریافت اعتبار حذف شد" });
       fetchData();
     } catch (e) {
@@ -445,7 +444,7 @@ export default function RealizationModule() {
   };
 
   // خروجی اکسل لیست دریافتی‌ها
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (receipts.length === 0) return;
     const data = receipts.map((r, i) => ({
       "ردیف": i + 1,
@@ -459,6 +458,8 @@ export default function RealizationModule() {
       "شماره سند حسابداری": r.journal_document_number || "—"
     }));
 
+    // 🌟 Performance: load xlsx only on demand instead of on page load.
+    const XLSX = await import("xlsx");
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "دریافت اعتبارات");
@@ -617,7 +618,7 @@ export default function RealizationModule() {
   const handleDeleteRealization = async (id) => {
     if (!window.confirm("آیا از حذف این مورد تسجیل اطمینان دارید؟")) return;
     try {
-      await api.delete(`/api/credits/realizations/${id}`);
+      await api.post(`/api/credits/realizations/${id}` + "/delete");
       setAlertMsg({ type: "success", text: "مورد تسجیل حذف شد" });
       fetchData();
     } catch (e) {

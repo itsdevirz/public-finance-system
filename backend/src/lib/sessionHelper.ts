@@ -3,6 +3,87 @@ import { DEFAULT_SECURITY_POLICY } from "./securityPolicy.js";
 import { logAuditEvent, AFTA_LOG_EVENT_TYPES } from "./auditLogger.js";
 
 /**
+ * آستانه عدم فعالیت مؤثر برای یک کاربر را تعیین می‌کند:
+ * مقدار اختصاصی کاربر (در صورت تنظیم) و در غیر این صورت سیاست عمومی سیستم.
+ * @param db اتصال پایگاه‌داده
+ * @param user سند کاربر
+ * @param globalIdleTimeout مقدار عمومی (در صورت وجود؛ برای پرهیز از خواندن مجدد)
+ */
+export async function resolveIdleTimeoutMinutes(
+  db: Db,
+  user: any,
+  globalIdleTimeout?: number
+): Promise<number> {
+  let global: number;
+  if (typeof globalIdleTimeout === "number" && !Number.isNaN(globalIdleTimeout)) {
+    global = globalIdleTimeout;
+  } else {
+    const config = await db.collection("system_settings").findOne({ key: "security_policy" });
+    global = config?.value?.sessionPolicy?.idleTimeoutMinutes || 30;
+  }
+  return (typeof user?.idleTimeoutMinutes === "number" && user.idleTimeoutMinutes > 0)
+    ? user.idleTimeoutMinutes
+    : global;
+}
+
+/**
+ * خاتمه دادن به یک نشست غیرفعال: ابطال توکن، حذف نشست فعال و ثبت لاگ افتا.
+ * @returns مدت عدم فعالیت گزارش‌شده بر حسب دقیقه
+ */
+export async function terminateIdleSession(
+  db: Db,
+  params: {
+    token: string;
+    user: { _id?: any; username?: string; role?: string; idleTimeoutMinutes?: number | null };
+    idleMinutes: number;
+    idleTimeoutMin: number;
+    ip?: string;
+    userAgent?: string;
+    eventType?: string;
+    aftaClause?: string;
+  }
+): Promise<number> {
+  const { token, user, idleMinutes, idleTimeoutMin, ip, userAgent } = params;
+  const reportMin = Math.max(1, Math.round(idleMinutes));
+
+  await db.collection("revoked_tokens").updateOne(
+    { token },
+    {
+      $set: {
+        token,
+        revokedAt: new Date().toISOString(),
+        reason: `خاتمه خودکار نشست غیرفعال کاربر '${user.username}' پس از ${reportMin} دقیقه عدم فعالیت (حد مجاز: ${idleTimeoutMin} دقیقه)`
+      }
+    },
+    { upsert: true }
+  );
+  await db.collection("active_sessions").deleteOne({ token });
+
+  await logAuditEvent({
+    userId: user._id || "system",
+    username: user.username || "کاربر",
+    userRole: user.role,
+    action: `به دلیل ${reportMin} دقیقه عدم فعالیت به صورت سیستمی نشست کاربر '${user.username}' خاتمه یافت`,
+    eventType: params.eventType || AFTA_LOG_EVENT_TYPES.INACTIVE_SESSION_TERMINATED_BY_LOCK,
+    resource: "active_sessions",
+    result: "FAILURE",
+    ip: ip || "127.0.0.1",
+    userAgent,
+    errorCode: 401,
+    details: {
+      username: user.username,
+      idleMinutes: reportMin,
+      configuredIdleTimeoutMinutes: idleTimeoutMin,
+      idleTimeoutUnit: "دقیقه",
+      isUserSpecific: typeof user.idleTimeoutMinutes === "number" && user.idleTimeoutMinutes > 0,
+      aftaClause: params.aftaClause || "8-2-3"
+    }
+  });
+
+  return reportMin;
+}
+
+/**
  * Prunes expired or revoked sessions from active_sessions collection.
  * @param db MongoDB database connection instance
  * @param userId Optional userId filter to prune sessions for a specific user

@@ -133,7 +133,7 @@ export default function PurchasePowerRatesForm() {
 
       if (selectedId) {
         // Edit mode
-        const res = await api.put(`/api/purchase-power-rates/${selectedId}`, payload);
+        const res = await api.post(`/api/purchase-power-rates/${selectedId}`, payload);
         if (res.data?.success) {
           setSaved(true);
           fetchList();
@@ -163,7 +163,7 @@ export default function PurchasePowerRatesForm() {
     if (!confirm("آیا از حذف این نرخ حفظ قدرت خرید مطمئن هستید؟")) return;
 
     try {
-      const res = await api.delete(`/api/purchase-power-rates/${selectedId}`);
+      const res = await api.post(`/api/purchase-power-rates/${selectedId}` + "/delete");
       if (res.data?.success) {
         alert("نرخ با موفقیت حذف شد.");
         fetchList();

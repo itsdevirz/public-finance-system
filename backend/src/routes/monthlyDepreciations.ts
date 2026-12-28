@@ -279,7 +279,7 @@ router.post("/issue-voucher/:id", async (c) => {
 });
 
 // DELETE /api/monthly-depreciations/:id
-router.delete("/:id", async (c) => {
+router.post("/:id/delete", async (c) => {
   try {
     const id = c.req.param("id");
     if (!ObjectId.isValid(id)) return c.json({ success: false, message: "شناسه نامعتبر" }, 400);

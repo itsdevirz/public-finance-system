@@ -131,7 +131,7 @@ export default function DeductionTypesForm() {
 
       if (selectedId) {
         // Edit mode
-        const res = await api.put(`/api/deduction-types/${selectedId}`, payload);
+        const res = await api.post(`/api/deduction-types/${selectedId}`, payload);
         if (res.data?.success) {
           setSaved(true);
           fetchList();
@@ -161,7 +161,7 @@ export default function DeductionTypesForm() {
     if (!confirm("آیا از حذف این نوع کسورات مطمئن هستید؟")) return;
 
     try {
-      const res = await api.delete(`/api/deduction-types/${selectedId}`);
+      const res = await api.post(`/api/deduction-types/${selectedId}` + "/delete");
       if (res.data?.success) {
         alert("نوع کسورات با موفقیت حذف شد.");
         fetchList();

@@ -1,13 +1,21 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { useAssets } from "@/context/AssetContext";
+import { useAssetsData } from "@/context/AssetContext";
 import api from "@/api";
 
 const InventoryContext = createContext(null);
 
+// Stable empty reference so the consumables useMemo does not recompute needlessly.
+const EMPTY_ASSETS = [];
+
 export function InventoryProvider({ children }) {
   const { user } = useAuth();
-  const { assets } = useAssets();
+  // 🌟 Performance: read assets without triggering a load. Previously this used
+  // useAssets(), whose mount effect forced AssetContext to fetch the full asset
+  // list and inventory configs on every app load, even when the user never
+  // opened an asset or warehouse page.
+  const assetsCtx = useAssetsData();
+  const assets = assetsCtx?.assets || EMPTY_ASSETS;
 
   // Dynamically pull consumables registered in Asset Management
   const consumables = useMemo(() => {
@@ -80,7 +88,7 @@ export function InventoryProvider({ children }) {
 
   const updateReceipt = async (updated) => {
     try {
-      const res = await api.put(`/api/inventory/receipts/${updated.id || updated._id}`, updated);
+      const res = await api.post(`/api/inventory/receipts/${updated.id || updated._id}`, updated);
       if (res.data?.success) {
         setReceipts(prev => prev.map(r => ((r.id === updated.id || r._id === updated._id) ? { ...r, ...updated } : r)));
       }
@@ -91,7 +99,7 @@ export function InventoryProvider({ children }) {
 
   const deleteReceipt = async (id) => {
     try {
-      const res = await api.delete(`/api/inventory/receipts/${id}`);
+      const res = await api.post(`/api/inventory/receipts/${id}` + "/delete");
       if (res.data?.success) {
         setReceipts(prev => prev.filter(r => r.id !== id && r._id !== id));
       }
@@ -114,7 +122,7 @@ export function InventoryProvider({ children }) {
 
   const updateIssue = async (updated) => {
     try {
-      const res = await api.put(`/api/inventory/issues/${updated.id || updated._id}`, updated);
+      const res = await api.post(`/api/inventory/issues/${updated.id || updated._id}`, updated);
       if (res.data?.success) {
         setIssues(prev => prev.map(i => ((i.id === updated.id || i._id === updated._id) ? { ...i, ...updated } : i)));
       }
@@ -125,7 +133,7 @@ export function InventoryProvider({ children }) {
 
   const deleteIssue = async (id) => {
     try {
-      const res = await api.delete(`/api/inventory/issues/${id}`);
+      const res = await api.post(`/api/inventory/issues/${id}` + "/delete");
       if (res.data?.success) {
         setIssues(prev => prev.filter(i => i.id !== id && i._id !== id));
       }
@@ -148,7 +156,7 @@ export function InventoryProvider({ children }) {
 
   const updateAlert = async (updated) => {
     try {
-      const res = await api.put(`/api/inventory/alerts/${updated.id || updated._id}`, updated);
+      const res = await api.post(`/api/inventory/alerts/${updated.id || updated._id}`, updated);
       if (res.data?.success) {
         setAlerts(prev => prev.map(a => ((a.id === updated.id || a._id === updated._id) ? { ...a, ...updated } : a)));
       }
@@ -159,7 +167,7 @@ export function InventoryProvider({ children }) {
 
   const deleteAlert = async (id) => {
     try {
-      const res = await api.delete(`/api/inventory/alerts/${id}`);
+      const res = await api.post(`/api/inventory/alerts/${id}` + "/delete");
       if (res.data?.success) {
         setAlerts(prev => prev.filter(a => a.id !== id && a._id !== id));
       }

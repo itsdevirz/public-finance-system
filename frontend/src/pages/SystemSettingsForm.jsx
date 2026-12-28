@@ -1054,7 +1054,7 @@ export default function SystemSettingsForm() {
       certificateValidationPolicy: s.certificateValidationPolicy,
       sshProtocolPolicy: s.sshProtocolPolicy,
     };
-    await api.put("/api/security/policy", payload);
+    await api.post("/api/security/policy", payload);
   };
 
   function set(field, val) {
@@ -1273,12 +1273,52 @@ export default function SystemSettingsForm() {
       return;
     }
 
+    // 🌟 مورد ۱۱ (افتا): بررسی حجم فایل پشتیبان (حداکثر ۵۰ مگابایت) و ثبت‌نشان
+    const MAX_BACKUP_MB = 50;
+    if (file.size > MAX_BACKUP_MB * 1024 * 1024) {
+      const customMessage = `Message : کاربر قصد بارگذاری فایل پشتیبان با حجم ${(file.size / (1024 * 1024)).toFixed(1)}MB را داشته، در صورتی که حداکثر حجم مجاز ${MAX_BACKUP_MB} مگابایت می‌باشد.`;
+      setErrorMsg(`خطا در بارگذاری فایل پشتیبان: حجم فایل (${(file.size / (1024 * 1024)).toFixed(1)} مگابایت) از سقف مجاز ${MAX_BACKUP_MB} مگابایت بیشتر است.`);
+      setImportFileMeta(null);
+      setImportRawData(null);
+      try {
+        await api.post("/api/security/validate-user-data", {
+          type: "FILE_CORRUPTED_ERROR",
+          operation: "IMPORT",
+          originalFileName: fileName,
+          fileSizeBytes: file.size,
+          docType: "JSON",
+          dataType: "2",
+          allowedFormat: "json",
+          customMessage
+        });
+      } catch (err) {
+        console.error("خطا در ثبت لاگ حجم فایل پشتیبان:", err);
+      }
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = async (event) => {
       try {
         const parsed = JSON.parse(event.target.result);
         if (!parsed || !parsed.data) {
           throw new Error("فرمت ساختاری فایل پشتیبان معتبر نیست یا آسیب دیده است.");
+        }
+
+        // ثبت‌نشان موفقیت‌آمیز بارگذاری و اعتبارسنجی فایل پشتیبان (مورد ۱۱ افتا)
+        try {
+          await api.post("/api/security/validate-user-data", {
+            type: "ATTACHMENT_SUCCESS",
+            operation: "IMPORT",
+            originalFileName: fileName,
+            fileSizeBytes: file.size,
+            docType: "JSON",
+            docCount: "1",
+            dataType: "2",
+            allowedFormat: "json"
+          });
+        } catch (logErr) {
+          console.error("خطا در ثبت لاگ موفقیت فایل پشتیبان:", logErr);
         }
 
         setImportFileMeta({

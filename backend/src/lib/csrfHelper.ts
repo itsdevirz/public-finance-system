@@ -90,7 +90,9 @@ export function validateAndConsumeCsrfToken(
   const consumedTime = consumedCsrfTokens.get(tokenStr);
 
   if (consumedTime !== undefined) {
-    if (now - consumedTime <= gracePeriodMs) {
+    // 🌟 مهلت فقط برای درخواست‌های هم‌زمانِ در پرواز است. اگر مهلت صفر باشد
+    // (حالت آزمون)، هر استفادهٔ مجدد از توکن بی‌درنگ رد می‌شود.
+    if (gracePeriodMs > 0 && now - consumedTime < gracePeriodMs) {
       // Valid within grace period for concurrent inflight requests
       return true;
     }

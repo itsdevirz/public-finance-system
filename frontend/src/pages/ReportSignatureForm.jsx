@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { FileSignature, Upload, Trash2, Edit3, Check, Printer, CheckCircle2, AlertCircle, Image as ImageIcon, Building2, Layers, Sparkles, X, Plus, UserCheck, ShieldAlert, BookOpen, Warehouse, Calculator, Coins, Landmark, Save } from "lucide-react";
 import { cn } from "@/lib/utils";
 import api from "@/api";
+import { validateAndLogFileUpload } from "@/lib/fileUploadLogger";
 import { SYSTEM_MODULES, getModuleSignatures, saveModuleSignatures } from "@/lib/moduleRoles";
 
 const ICON_MAP = {
@@ -85,8 +86,19 @@ export default function ReportSignatureForm() {
   async function handleSignatureUpload(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      setErrorMsg("حجم تصویر امضا نباید بیشتر از ۲ مگابایت باشد.");
+    // 🌟 مورد ۱۳ (افتا): بررسی پسوند و حجم تصویر امضا + ثبت‌نشان
+    try {
+      await validateAndLogFileUpload({
+        file,
+        operation: "ADD",
+        dataType: "1",
+        allowedExtensions: [".png", ".jpg", ".jpeg", ".webp"],
+        maxSizeMb: 2,
+        label: "تصویر امضا"
+      });
+    } catch (err) {
+      setErrorMsg(err.message || "فایل تصویر امضا مجاز نیست.");
+      if (e.target) e.target.value = "";
       return;
     }
     try {
@@ -101,8 +113,19 @@ export default function ReportSignatureForm() {
   async function handleStampUpload(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      setErrorMsg("حجم تصویر مهر نباید بیشتر از ۲ مگابایت باشد.");
+    // 🌟 مورد ۱۳ (افتا): بررسی پسوند و حجم تصویر مهر + ثبت‌نشان
+    try {
+      await validateAndLogFileUpload({
+        file,
+        operation: "ADD",
+        dataType: "1",
+        allowedExtensions: [".png", ".jpg", ".jpeg", ".webp"],
+        maxSizeMb: 2,
+        label: "تصویر مهر"
+      });
+    } catch (err) {
+      setErrorMsg(err.message || "فایل تصویر مهر مجاز نیست.");
+      if (e.target) e.target.value = "";
       return;
     }
     try {

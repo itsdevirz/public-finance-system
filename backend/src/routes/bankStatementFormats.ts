@@ -216,7 +216,7 @@ router.post("/", async (c) => {
 });
 
 // ویرایش فرمت
-router.patch("/:id", async (c) => {
+router.post("/:id", async (c) => {
   try {
     const id = c.req.param("id");
     if (!ObjectId.isValid(id)) return c.json({ success: false, message: "شناسه نامعتبر" }, 400);
@@ -249,7 +249,7 @@ router.patch("/:id", async (c) => {
 });
 
 // حذف فرمت
-router.delete("/:id", async (c) => {
+router.post("/:id/delete", async (c) => {
   try {
     const id = c.req.param("id");
     if (!ObjectId.isValid(id)) return c.json({ success: false, message: "شناسه نامعتبر" }, 400);

@@ -217,7 +217,7 @@ export default function DepartmentsForm() {
 
     try {
       if (selectedId) {
-        const res = await api.put(`/api/departments/${selectedId}`, payload);
+        const res = await api.post(`/api/departments/${selectedId}`, payload);
         if (res.data?.success) {
           setSavedNotice("اطلاعات اداره با موفقیت ویرایش شد.");
           await refreshDepartments();
@@ -245,7 +245,7 @@ export default function DepartmentsForm() {
     if (!window.confirm("آیا از حذف این اداره اطمینان دارید؟ کلیه اطلاعات و انتساب‌ها بررسی خواهد شد.")) return;
 
     try {
-      const res = await api.delete(`/api/departments/${id}`);
+      const res = await api.post(`/api/departments/${id}` + "/delete");
       if (res.data?.success) {
         if (selectedId === id) handleNew();
         await refreshDepartments();

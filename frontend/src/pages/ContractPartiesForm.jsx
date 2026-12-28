@@ -118,7 +118,7 @@ export default function ContractPartiesForm() {
     try {
       if (selectedId) {
         // Edit mode
-        const res = await api.put(`/api/contract-parties/${selectedId}`, form);
+        const res = await api.post(`/api/contract-parties/${selectedId}`, form);
         if (res.data?.success) {
           alert("اطلاعات طرف قرارداد با موفقیت به‌روزرسانی شد.");
           fetchList();
@@ -146,7 +146,7 @@ export default function ContractPartiesForm() {
     if (!confirm("آیا از حذف این طرف قرارداد مطمئن هستید؟")) return;
 
     try {
-      const res = await api.delete(`/api/contract-parties/${selectedId}`);
+      const res = await api.post(`/api/contract-parties/${selectedId}` + "/delete");
       if (res.data?.success) {
         alert("طرف قرارداد با موفقیت حذف شد.");
         fetchList();

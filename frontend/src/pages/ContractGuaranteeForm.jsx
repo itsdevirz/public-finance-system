@@ -200,7 +200,7 @@ export default function ContractGuaranteeForm() {
     try {
       if (selectedId) {
         // Edit mode
-        const res = await api.put(`/api/contract-guarantees/${selectedId}`, form);
+        const res = await api.post(`/api/contract-guarantees/${selectedId}`, form);
         if (res.data?.success) {
           alert("اطلاعات ضمانت‌نامه با موفقیت بروزرسانی شد.");
           fetchGuarantees();
@@ -225,7 +225,7 @@ export default function ContractGuaranteeForm() {
     if (!confirm("آیا از حذف این ضمانت‌نامه مطمئن هستید؟")) return;
 
     try {
-      const res = await api.delete(`/api/contract-guarantees/${selectedId}`);
+      const res = await api.post(`/api/contract-guarantees/${selectedId}` + "/delete");
       if (res.data?.success) {
         alert("ضمانت‌نامه حذف شد.");
         fetchGuarantees();

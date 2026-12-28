@@ -81,7 +81,7 @@ router.post("/", async (c) => {
   return c.json({ message: "قرارداد ثبت شد", data: serialize(inserted as Record<string, unknown>) }, 201);
 });
 
-router.patch("/:id", async (c) => {
+router.post("/:id", async (c) => {
   const id = c.req.param("id");
   if (!ObjectId.isValid(id)) return c.json({ message: "شناسه نامعتبر" }, 400);
   const body = await c.req.json();
@@ -94,7 +94,7 @@ router.patch("/:id", async (c) => {
   return c.json({ message: "قرارداد به‌روز شد", data: serialize(res as Record<string, unknown>) });
 });
 
-router.delete("/:id", async (c) => {
+router.post("/:id/delete", async (c) => {
   const id = c.req.param("id");
   if (!ObjectId.isValid(id)) return c.json({ message: "شناسه نامعتبر" }, 400);
   await getDb().collection<Contract>("contracts").deleteOne({ _id: new ObjectId(id) });

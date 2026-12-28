@@ -50,7 +50,8 @@ export async function logFailureOccurrence({
 }) {
   const now = new Date();
   const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:5173";
-  const targetBaseUrl = api.defaults?.baseURL || "http://localhost:8000";
+  const targetBaseUrl = api.defaults?.baseURL
+    || (typeof window !== "undefined" && window.location ? window.location.origin : "http://localhost:8000");
 
   const fullExplanation = "تلاش ناموفق جهت برقراری ارتباط با سرور یا مسدود شدن درخواست توسط قوانین محدودیت CORS / شبکه. این رویداد نشان‌دهنده شکست در قابلیت‌های کارکردی محصول و عدم دسترسی به سرویس پشتیبان (بک‌اند) بر روی پورت تعیین‌شده می‌باشد.";
 

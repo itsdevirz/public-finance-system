@@ -29,7 +29,7 @@ import {
   Shield, PiggyBank, ArrowLeftRight, TrendingUp,
   AlertTriangle, CheckCircle, Clock, ChevronLeft, ChevronDown,
   Plus, Trash2, Pencil, Landmark, ListChecks,
-  Users, BadgePercent, Sparkles, Bot, Zap,
+  Users, BadgePercent, Sparkles, Zap,
   BarChart3, PieChart, Layers, ArrowUpRight, CheckCircle2,
   Wallet, Boxes, Coins, FileSpreadsheet, Cpu,
   Activity, Search, UserCheck, Briefcase, Building2
@@ -139,14 +139,13 @@ const QUICK_HUBS = [
     ]
   },
   {
-    category: "ماژول‌های تخصصی و هوش مصنوعی",
-    description: "حقوق و دستمزد، انبار، اموال و دستیار هوشمند",
+    category: "ماژول‌های تخصصی",
+    description: "حقوق و دستمزد، انبار و اموال",
     badge: "ویژه",
     icon: Cpu,
     gradient: "from-purple-600 to-pink-600",
     glow: "shadow-purple-500/20",
     items: [
-      { label: "دستیار مالی AI",     to: "/ai/chat",                      desc: "تحلیل هوشمند داده‌ها", icon: Bot,          badge: "هوش مصنوعی" },
       { label: "سیستم حقوق و دستمزد",to: "/payroll/dashboard",           desc: "لیست حقوق و کارکرد", icon: Users,        badge: "پرسنلی" },
       { label: "سیستم جامع انبار",   to: "/warehouse/dashboard",         desc: "رسید، حواله و کالاها", icon: Boxes,        badge: "کالا" },
       { label: "اموال و دارایی ثابت",to: "/assets/dashboard",            desc: "استهلاک و پلاک‌گذاری", icon: Cpu,          badge: "اموال" },
@@ -782,17 +781,6 @@ export default function Dashboard() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <motion.button
-              whileHover={{ scale: 1.04, y: -2 }}
-              whileTap={{ scale: 0.96 }}
-              onClick={() => navigate("/ai/chat")}
-              className="flex items-center gap-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white px-4 py-2.5 rounded-2xl shadow-xl shadow-purple-900/40 border border-purple-400/30 text-xs md:text-sm font-black whitespace-nowrap"
-            >
-              <Bot className="h-4.5 w-4.5 text-amber-300 animate-bounce" />
-              <span>دستیار هوشمند مالی (AI)</span>
-              <ArrowUpRight className="h-4 w-4 opacity-80" />
-            </motion.button>
-
             {/* سوییچ بین سازمان‌ها / ادارات در داشبورد */}
             <div className="flex items-center gap-2.5 bg-white/10 backdrop-blur-md border border-white/15 px-3.5 py-2 rounded-2xl shadow-lg relative transition-all hover:bg-white/15 min-w-[190px]">
               <div className="h-8.5 w-8.5 rounded-xl bg-teal-500/20 border border-teal-400/40 flex items-center justify-center text-teal-300 shrink-0">
@@ -1111,7 +1099,7 @@ function DefinitionModal({ open, onClose, title, description, apiPath, onUpdated
         setItems((prev) => [...prev, created]);
       } else {
         const id = editing._id || editing.id;
-        await api.put(`${apiPath}/${id}`, { code: form.code, name: form.name, title: form.name });
+        await api.post(`${apiPath}/${id}`, { code: form.code, name: form.name, title: form.name });
         setItems((prev) => prev.map((i) => ((i._id || i.id) === id ? { ...i, ...form, name: form.name } : i)));
       }
       setEditing(null);
@@ -1124,7 +1112,7 @@ function DefinitionModal({ open, onClose, title, description, apiPath, onUpdated
   async function remove(item) {
     const id = item._id || item.id;
     try {
-      await api.delete(`${apiPath}/${id}`);
+      await api.post(`${apiPath}/${id}` + "/delete");
       setItems((prev) => prev.filter((i) => (i._id || i.id) !== id));
       if (onUpdated) onUpdated();
     } catch {

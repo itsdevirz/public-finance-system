@@ -168,7 +168,7 @@ router.post("/", async (c) => {
 });
 
 // ─── PUT /api/account-heads/:id ───────────────────────────────────────────────
-router.put("/:id", async (c) => {
+router.post("/:id", async (c) => {
   try {
     const id = c.req.param("id");
     const body = await c.req.json();
@@ -218,7 +218,7 @@ router.put("/:id", async (c) => {
 });
 
 // ─── PATCH /api/account-heads/:id/toggle-active ──────────────────────────────
-router.patch("/:id/toggle-active", async (c) => {
+router.post("/:id/toggle-active", async (c) => {
   try {
     const id = c.req.param("id");
     const db = getDb();
@@ -243,7 +243,7 @@ router.patch("/:id/toggle-active", async (c) => {
 });
 
 // ─── DELETE /api/account-heads/:id ───────────────────────────────────────────
-router.delete("/:id", async (c) => {
+router.post("/:id/delete", async (c) => {
   try {
     const id = c.req.param("id");
     const db = getDb();

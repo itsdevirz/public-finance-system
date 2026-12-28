@@ -166,7 +166,7 @@ export default function ContractCancellationForm() {
 
       if (selectedId) {
         // Edit mode
-        const res = await api.put(`/api/contract-cancellations/${selectedId}`, payload);
+        const res = await api.post(`/api/contract-cancellations/${selectedId}`, payload);
         if (res.data?.success) {
           setSaved(true);
           fetchList();
@@ -198,7 +198,7 @@ export default function ContractCancellationForm() {
     if (!confirm("آیا از حذف این ابلاغیه فسخ مطمئن هستید؟ این کار وضعیت قرارداد اصلی را مجدداً به فعال تغییر می‌دهد.")) return;
 
     try {
-      const res = await api.delete(`/api/contract-cancellations/${selectedId}`);
+      const res = await api.post(`/api/contract-cancellations/${selectedId}` + "/delete");
       if (res.data?.success) {
         alert("فسخ قرارداد با موفقیت حذف شد و قرارداد مربوطه فعال شد.");
         fetchList();

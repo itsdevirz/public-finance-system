@@ -336,7 +336,7 @@ export default function ContractAddendumForm() {
     try {
       if (selectedId) {
         // Edit mode
-        const res = await api.put(`/api/contract-addenda/${selectedId}`, form);
+        const res = await api.post(`/api/contract-addenda/${selectedId}`, form);
         if (res.data?.success) {
           alert("اطلاعات الحاقیه با موفقیت بروزرسانی شد.");
           fetchAddenda();
@@ -361,7 +361,7 @@ export default function ContractAddendumForm() {
     if (!confirm("آیا از حذف این الحاقیه مطمئن هستید؟")) return;
 
     try {
-      const res = await api.delete(`/api/contract-addenda/${selectedId}`);
+      const res = await api.post(`/api/contract-addenda/${selectedId}` + "/delete");
       if (res.data?.success) {
         alert("الحاقیه حذف شد.");
         fetchAddenda();

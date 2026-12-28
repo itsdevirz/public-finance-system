@@ -4,6 +4,7 @@ import { getDb } from "../db/index.js";
 import type { JournalDocument, JournalLine } from "../db/types.js";
 import { decryptDocument } from "../lib/crypto.js";
 import { serialize } from "../lib/helpers.js";
+import { canCreateDocument, getRoleFlags, previousStepFor, FINAL_STATUSES } from "../lib/documentWorkflow.js";
 
 import sanamaCodes from "../data/sanamaCodes.json";
 
@@ -497,6 +498,10 @@ router.post("/", async (c) => {
     if (!permissions["doc.create"]) {
       return c.json({ message: "دسترسی غیرمجاز. شما مجوز ثبت سند جدید را ندارید." }, 403);
     }
+    // الزام سازمانی: تنها «حسابدار» (یا مدیر سیستم) مجاز به ثبت و صدور سند جدید است
+    if (!canCreateDocument({ ...(user || {}), username: user?.username || payload.username })) {
+      return c.json({ message: "دسترسی غیرمجاز. تنها کاربر «حسابدار» مجاز به ثبت و صدور سند جدید است." }, 403);
+    }
   }
 
   const body = await c.req.json();
@@ -547,6 +552,16 @@ router.post("/", async (c) => {
   const deptHeader = c.req.query("departmentId") || c.req.header("x-department-id");
   const finalDepartmentId = body.departmentId || deptHeader || "";
 
+  // 🌟 آغاز چرخه تأیید: هر سند تازه، صرف‌نظر از درخواست کاربر، از ابتدای چرخه شروع می‌شود.
+  // (مرحله حسابدار برای پیش‌نویس‌های خود حسابدار و مرحله تنظیم حساب برای ثبت و ارسال)
+  const initialStep = (body.workflowStep === "ACCOUNTANT" || body.workflowStep === "DRAFT") ? body.workflowStep : "REGULATOR";
+  const initialRole = (initialStep === "ACCOUNTANT" || initialStep === "DRAFT") ? "حسابدار" : "تنظیم حساب";
+  const initialStatus = (body.status && !FINAL_STATUSES.includes(body.status)) ? body.status : "ثبت اولیه";
+  const createdBy = payload.username || undefined;
+  const workflowHistory = (Array.isArray(body.workflowHistory) && body.workflowHistory.length)
+    ? body.workflowHistory
+    : [{ action: "CREATE", user: createdBy || "سیستم", date: new Date().toISOString(), toStep: initialStep }];
+
   const document_number = await getNextDocumentNumber(fiscal_year, finalDepartmentId);
   const result = await getDb()
     .collection<JournalDocument>("journal_documents")
@@ -555,11 +570,15 @@ router.post("/", async (c) => {
       departmentId: finalDepartmentId,
       document_number,
       document_date: resolvedDate,
-      status: body.status ?? "ثبت اولیه",
+      status: initialStatus,
       lines: resolvedLines,
-      workflowStep: body.workflowStep ?? "REGULATOR",
-      currentAssigneeRole: body.currentAssigneeRole ?? "تنظیم حساب",
-      workflowHistory: body.workflowHistory ?? [],
+      workflowStep: initialStep,
+      currentAssigneeRole: initialRole,
+      workflowHistory,
+      createdBy,
+      rejectionCount: body.rejectionCount ?? 0,
+      isPermanentlyRejected: false,
+      createdAt: new Date().toISOString(),
     } as JournalDocument);
 
   const inserted = await getDb()
@@ -569,7 +588,7 @@ router.post("/", async (c) => {
   return c.json({ message: "سند ثبت شد", data: syncDocumentWorkflowStep(decrypted) }, 201);
 });
 
-router.patch("/:id/confirm", async (c) => {
+router.post("/:id/confirm", async (c) => {
   const id = c.req.param("id");
   if (!ObjectId.isValid(id)) return c.json({ message: "شناسه نامعتبر" }, 400);
 
@@ -586,6 +605,12 @@ router.patch("/:id/confirm", async (c) => {
 
   const existingDoc = await db.collection<JournalDocument>("journal_documents").findOne({ _id: new ObjectId(id) });
   if (!existingDoc) return c.json({ message: "سند یافت نشد" }, 404);
+
+  // الزام سازمانی: صدور قطعی مستقیم تنها برای اسنادی که به مرحله «رئیس دستگاه» رسیده‌اند
+  // (یا مدیر سیستم). سایر نقش‌ها باید از مسیر گردش تأییدات عبور کنند.
+  if (!isAdmin && existingDoc.workflowStep !== "AGENCY_HEAD" && existingDoc.workflowStep !== "FINAL") {
+    return c.json({ message: "خطا: صدور قطعی سند تنها از طریق گردش تأییدات و در انتها توسط «رئیس دستگاه» امکان‌پذیر است." }, 403);
+  }
 
   let docLines: JournalLine[] = (existingDoc.lines || []) as JournalLine[];
   if (existingDoc.ciphertext) {
@@ -611,7 +636,7 @@ router.patch("/:id/confirm", async (c) => {
   return c.json({ message: "سند تایید شد", data: serialize(res as Record<string, unknown>) });
 });
 
-router.put("/:id", async (c) => {
+router.post("/:id", async (c) => {
   const id = c.req.param("id");
   if (!ObjectId.isValid(id)) return c.json({ message: "شناسه نامعتبر" }, 400);
 
@@ -648,12 +673,12 @@ router.put("/:id", async (c) => {
       return c.json({ message: "خطا: این سند صدور قطعی شده است" }, 403);
     }
 
-    const userPos = `${user?.position || ""} ${user?.role || ""} ${payload?.role || ""}`.toLowerCase();
-    const isAccountant = userPos.includes("حسابدار") || userPos.includes("accountant");
-    const isRegulator = userPos.includes("تنظیم") || userPos.includes("regulator") || userPos.includes("drafter");
-    const isFinHead = userPos.includes("رئیس امور مالی") || userPos.includes("fin_head");
-    const isFinDirector = userPos.includes("مدیر مالی") || userPos.includes("ذیحساب") || userPos.includes("fin_director");
-    const isAgencyHead = userPos.includes("رئیس دستگاه") || userPos.includes("agency_head");
+    const userPos = getRoleFlags({ ...(user || {}), role: user?.role || payload?.role, username: user?.username || payload?.username });
+    const isAccountant = userPos.isAccountant;
+    const isRegulator = userPos.isRegulator;
+    const isFinHead = userPos.isFinHead;
+    const isFinDirector = userPos.isFinDirector;
+    const isAgencyHead = userPos.isAgencyHead;
 
     let isMatch = false;
     if (currentStep === "ACCOUNTANT" || currentStep === "DRAFT" || isReturned) {
@@ -678,6 +703,11 @@ router.put("/:id", async (c) => {
 
   if (!document_type || !fiscal_year) {
     return c.json({ message: "document_type و fiscal_year الزامی است" }, 400);
+  }
+
+  // الزام سازمانی: صدور قطعی تنها از مسیر گردش تأییدات و توسط رئیس دستگاه انجام می‌شود
+  if (!isSysAdmin && FINAL_STATUSES.includes(body.status)) {
+    return c.json({ message: "خطا: صدور قطعی سند فقط از طریق گردش تأییدات (و در انتها توسط «رئیس دستگاه») امکان‌پذیر است." }, 403);
   }
 
   const isExistingDocFinal = (
@@ -762,7 +792,7 @@ router.put("/:id", async (c) => {
   return c.json({ message: "سند بروزرسانی شد", data: decrypted });
 });
 
-router.delete("/:id", async (c) => {
+router.post("/:id/delete", async (c) => {
   const id = c.req.param("id");
   if (!ObjectId.isValid(id)) return c.json({ message: "شناسه نامعتبر" }, 400);
 
@@ -820,23 +850,23 @@ router.post("/:id/workflow/approve", async (c) => {
 
   const currentStep = existingDoc.workflowStep || "REGULATOR";
 
-  const userPosition = (user?.position || user?.role || payload.role || "کاربر").trim();
-  const isAdmin = userPosition === "admin" || userPosition === "مدیر سیستم" || user?.isAdmin;
+  const actorFlags = getRoleFlags({ ...(user || {}), role: user?.role || payload.role, username: user?.username || payload.username });
+  const isAdmin = actorFlags.isAdmin;
 
   if (!isAdmin) {
-    if ((currentStep === "ACCOUNTANT" || currentStep === "DRAFT") && !userPosition.includes("حسابدار") && !userPosition.includes("تنظیم") && userPosition !== "ACCOUNTANT") {
+    if ((currentStep === "ACCOUNTANT" || currentStep === "DRAFT") && !actorFlags.isAccountant && !actorFlags.isRegulator) {
       return c.json({ message: "خطا: دسترسی غیرمجاز. ارسال یا درخواست مجدد تأیید سند در این مرحله فقط توسط کاربر «حسابدار» امکان‌پذیر است." }, 403);
     }
-    if (currentStep === "REGULATOR" && !userPosition.includes("تنظیم حساب") && userPosition !== "REGULATOR") {
+    if (currentStep === "REGULATOR" && !actorFlags.isRegulator) {
       return c.json({ message: "خطا: دسترسی غیرمجاز. تأیید سند در این مرحله فقط توسط کاربر «تنظیم حساب» امکان‌پذیر است." }, 403);
     }
-    if (currentStep === "FIN_HEAD" && !userPosition.includes("رئیس امور مالی") && userPosition !== "FIN_HEAD") {
+    if (currentStep === "FIN_HEAD" && !actorFlags.isFinHead) {
       return c.json({ message: "خطا: دسترسی غیرمجاز. تأیید سند در این مرحله فقط توسط «رئیس امور مالی» امکان‌پذیر است." }, 403);
     }
-    if (currentStep === "FIN_DIRECTOR" && !userPosition.includes("مدیر مالی") && !userPosition.includes("ذیحساب") && userPosition !== "FIN_DIRECTOR") {
+    if (currentStep === "FIN_DIRECTOR" && !actorFlags.isFinDirector) {
       return c.json({ message: "خطا: دسترسی غیرمجاز. تأیید سند در این مرحله فقط توسط «مدیر مالی و ذیحساب» امکان‌پذیر است." }, 403);
     }
-    if (currentStep === "AGENCY_HEAD" && !userPosition.includes("رئیس دستگاه") && userPosition !== "AGENCY_HEAD") {
+    if (currentStep === "AGENCY_HEAD" && !actorFlags.isAgencyHead) {
       return c.json({ message: "خطا: دسترسی غیرمجاز. تأیید سند در این مرحله فقط توسط «رئیس دستگاه اجرایی» امکان‌پذیر است." }, 403);
     }
   }
@@ -924,23 +954,23 @@ router.post("/:id/workflow/reject", async (c) => {
 
   const currentStep = existingDoc.workflowStep || "REGULATOR";
 
-  const userPosition = (user?.position || user?.role || payload.role || "کاربر").trim();
-  const isAdmin = userPosition === "admin" || userPosition === "مدیر سیستم" || user?.isAdmin;
+  const rejectActorFlags = getRoleFlags({ ...(user || {}), role: user?.role || payload.role, username: user?.username || payload.username });
+  const isAdmin = rejectActorFlags.isAdmin;
 
   if (!isAdmin) {
-    if ((currentStep === "ACCOUNTANT" || currentStep === "DRAFT") && !userPosition.includes("حسابدار") && userPosition !== "ACCOUNTANT") {
+    if ((currentStep === "ACCOUNTANT" || currentStep === "DRAFT") && !rejectActorFlags.isAccountant) {
       return c.json({ message: "خطا: دسترسی غیرمجاز. رد سند در این مرحله امکان‌پذیر نیست." }, 403);
     }
-    if (currentStep === "REGULATOR" && !userPosition.includes("تنظیم حساب") && userPosition !== "REGULATOR") {
+    if (currentStep === "REGULATOR" && !rejectActorFlags.isRegulator) {
       return c.json({ message: "خطا: دسترسی غیرمجاز. رد سند در این مرحله فقط توسط کاربر «تنظیم حساب» امکان‌پذیر است." }, 403);
     }
-    if (currentStep === "FIN_HEAD" && !userPosition.includes("رئیس امور مالی") && userPosition !== "FIN_HEAD") {
+    if (currentStep === "FIN_HEAD" && !rejectActorFlags.isFinHead) {
       return c.json({ message: "خطا: دسترسی غیرمجاز. رد سند در این مرحله فقط توسط «رئیس امور مالی» امکان‌پذیر است." }, 403);
     }
-    if (currentStep === "FIN_DIRECTOR" && !userPosition.includes("مدیر مالی") && !userPosition.includes("ذیحساب") && userPosition !== "FIN_DIRECTOR") {
+    if (currentStep === "FIN_DIRECTOR" && !rejectActorFlags.isFinDirector) {
       return c.json({ message: "خطا: دسترسی غیرمجاز. رد سند در این مرحله فقط توسط «مدیر مالی و ذیحساب» امکان‌پذیر است." }, 403);
     }
-    if (currentStep === "AGENCY_HEAD" && !userPosition.includes("رئیس دستگاه") && userPosition !== "AGENCY_HEAD") {
+    if (currentStep === "AGENCY_HEAD" && !rejectActorFlags.isAgencyHead) {
       return c.json({ message: "خطا: دسترسی غیرمجاز. رد سند در این مرحله فقط توسط «رئیس دستگاه اجرایی» امکان‌پذیر است." }, 403);
     }
   }
@@ -986,22 +1016,7 @@ router.post("/:id/workflow/reject", async (c) => {
     });
   }
 
-  let prevStep = "ACCOUNTANT";
-  let prevRole = "حسابدار";
-
-  if (currentStep === "REGULATOR" || currentStep === "ACCOUNTANT" || currentStep === "DRAFT") {
-    prevStep = "ACCOUNTANT";
-    prevRole = "حسابدار";
-  } else if (currentStep === "FIN_HEAD") {
-    prevStep = "REGULATOR";
-    prevRole = "تنظیم حساب";
-  } else if (currentStep === "FIN_DIRECTOR") {
-    prevStep = "FIN_HEAD";
-    prevRole = "رئیس امور مالی";
-  } else if (currentStep === "AGENCY_HEAD") {
-    prevStep = "FIN_DIRECTOR";
-    prevRole = "مدیر مالی و ذیحساب";
-  }
+  const { step: prevStep, role: prevRole } = previousStepFor(currentStep);
 
   const statusStr = `برگشت از ${userDisplay} (رد ${newRejectionCount} از ۳)`;
 
