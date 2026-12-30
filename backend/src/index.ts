@@ -1,4 +1,5 @@
 import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { readFileSync, existsSync } from "node:fs";
@@ -9,6 +10,8 @@ import { compress } from "hono/compress";
 import { logger } from "hono/logger";
 import { bodyLimit } from "hono/body-limit";
 import crypto from "crypto";
+
+const moduleDirStatic = path.dirname(fileURLToPath(import.meta.url));
 
 import { connectDb, getDb } from "./db/index.js";
 import { requireAuth } from "./middleware/requireAuth.js";
@@ -438,6 +441,37 @@ app.route("/api/sanama", sanamaRouter);
 app.route("/api/payroll", treasuryPayroll60Router);
 app.route("/api/departments", departmentsRouter);
 
+// ─────────────────────────────────────────────────────────────────────────────
+// 🌟 الزام افتا (مورد ۳): در محیط عملیاتی، رابط کاربریِ ساخته‌شده (frontend/dist)
+// روی همان پورت امن محصول (۴۴۳ با TLS) ارائه می‌شود تا نیازی به پورت جداگانهٔ
+// توسعه (۵۱۷۳) نباشد و تنها یک پورت امن باز بماند.
+// ─────────────────────────────────────────────────────────────────────────────
+const frontendDistCandidates = [
+  path.resolve(process.cwd(), "..", "frontend", "dist"),
+  path.resolve(process.cwd(), "frontend", "dist"),
+  path.resolve(moduleDirStatic, "..", "..", "frontend", "dist"),
+  path.resolve(moduleDirStatic, "..", "frontend", "dist"),
+];
+const frontendDist = frontendDistCandidates.find((candidate) => existsSync(candidate));
+
+if (frontendDist) {
+  app.use("/*", serveStatic({ root: frontendDist }));
+  // SPA fallback: هر مسیری که فایل نباشد، اپلیکیشن React را برمی‌گرداند
+  app.get("*", async (c) => {
+    if (c.req.path.startsWith("/api/")) {
+      return c.json({ success: false, message: "مسیر مورد درخواست یافت نشد" }, 404);
+    }
+    try {
+      const html = readFileSync(path.join(frontendDist, "index.html"), "utf8");
+      return c.html(html);
+    } catch {
+      return c.json({ success: false, message: "رابط کاربری ساخته نشده است" }, 404);
+    }
+  });
+  console.log(`🖥️  رابط کاربری ساخته‌شده روی همان پورت امن ارائه می‌شود: ${frontendDist}`);
+}
+
+
 connectDb().then(async () => {
   startAuditLogAutoCleanupCron();
   const port = Number(process.env.PORT) || 8000;
@@ -534,6 +568,40 @@ connectDb().then(async () => {
         );
       }
     });
+
+    // 🌟 الزام افتا (مورد ۲): هر درخواست HTTP به‌صورت خودکار به HTTPS هدایت می‌شود.
+    // پیش‌تر اگر کاربر آدرس http را باز می‌کرد، پاسخ امنیتی مشخصی دریافت نمی‌کرد.
+    // اکنون یک شنوندهٔ سبک روی پورت HTTP (پیش‌فرض ۸۰) پاسخ 301 با Location امن می‌دهد.
+    const httpRedirectPort = process.env.HTTP_REDIRECT_PORT === undefined ? 80 : Number(process.env.HTTP_REDIRECT_PORT);
+    if (tlsEnabled && httpRedirectPort > 0) {
+      try {
+        const httpsPort = port === 443 ? "" : `:${port}`;
+        serve(
+          {
+            fetch: (request: Request) => {
+              const url = new URL(request.url);
+              const target = `https://${url.hostname}${httpsPort}${url.pathname}${url.search}`;
+              return new Response(null, {
+                status: 301,
+                headers: {
+                  Location: target,
+                  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+                  "Cache-Control": "no-store"
+                }
+              });
+            },
+            port: httpRedirectPort,
+            hostname: host,
+            createServer: createHttpServer,
+          },
+          () => {
+            console.log(`↪️  همهٔ درخواست‌های HTTP روی پورت ${httpRedirectPort} به‌صورت خودکار به HTTPS هدایت می‌شوند.`);
+          }
+        );
+      } catch (err: any) {
+        console.warn(`⚠️ فعال‌سازی هدایت HTTP→HTTPS روی پورت ${httpRedirectPort} ممکن نشد: ${err.message}`);
+      }
+    }
 
     // 🌟 مورد ۱۸: پورت اختصاصی ورود با گواهی دیجیتال (mTLS).
     // این پورت از مرورگر «گواهی کلاینت» می‌خواهد؛ پورت اصلی بدون درخواست گواهی می‌ماند

@@ -91,8 +91,8 @@ const ROUTE_MAP = {
 };
 
 function getDefaultId(pathname) {
-  const seg = pathname.split("/").pop();
-  return Object.keys(ROUTE_MAP).find((k) => ROUTE_MAP[k].endsWith(seg)) ?? "all";
+  const seg = pathname.split("/").filter(Boolean).pop() ?? "";
+  return Object.keys(ROUTE_MAP).find((k) => ROUTE_MAP[k].split("/").filter(Boolean).pop() === seg) ?? "all";
 }
 
 export default function AssetReports() {

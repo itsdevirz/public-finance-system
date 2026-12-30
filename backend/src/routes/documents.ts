@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { ObjectId } from "mongodb";
 import { getDb } from "../db/index.js";
+import { resolveRolePermissions } from "../lib/rolePermissions.js";
 import type { JournalDocument, JournalLine } from "../db/types.js";
 import { decryptDocument } from "../lib/crypto.js";
 import { serialize } from "../lib/helpers.js";
@@ -494,7 +495,7 @@ router.post("/", async (c) => {
 
   if (!isAdmin) {
     user = await db.collection("users").findOne({ _id: new ObjectId(payload.sub) });
-    permissions = user?.permissions || {};
+    permissions = resolveRolePermissions(user?.role, user?.permissions);
     if (!permissions["doc.create"]) {
       return c.json({ message: "دسترسی غیرمجاز. شما مجوز ثبت سند جدید را ندارید." }, 403);
     }
@@ -649,7 +650,7 @@ router.post("/:id", async (c) => {
 
   if (!isAdmin) {
     user = await db.collection("users").findOne({ _id: new ObjectId(payload.sub) });
-    permissions = user?.permissions || {};
+    permissions = resolveRolePermissions(user?.role, user?.permissions);
     if (!permissions["doc.edit"]) {
       return c.json({ message: "دسترسی غیرمجاز. شما مجوز ویرایش اسناد را ندارید." }, 403);
     }

@@ -220,10 +220,13 @@ export default function SanamaExport() {
     setLoading(true);
     try {
       // 1. Validation for Egress / Export permission
+      // خروجی رسمی سناما یک خروجی «هدف‌دار» به مقصد سامانه سناما (وزارت امور اقتصادی و دارایی) است؛
+      // به همین دلیل مقصد صریح تعیین می‌شود تا مشمول ممانعت «خروج بدون هدف» نشود.
       const egressCheck = await validateEgressPermission({
         exportType: "XML",
         recordCount: validationResult?.stats?.totalReportRows || 1000,
-        fileSizeMB: 5
+        fileSizeMB: 5,
+        destination: "سامانه سناما (وزارت امور اقتصادی و دارایی)"
       });
 
       if (!egressCheck.allowed) {

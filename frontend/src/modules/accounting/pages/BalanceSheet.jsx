@@ -538,7 +538,7 @@ export default function BalanceSheet() {
                           {hasChildren && isExpanded && (
                             <tr className="bg-slate-50/90 dark:bg-slate-900/60 border-b border-primary/20">
                               <td colSpan={2 + config.colDefs.length} className="p-0">
-                                <div className="mr-6 my-2 ml-2 p-3 bg-white dark:bg-slate-950 rounded-md border border-slate-200 dark:border-slate-800 shadow-sm">
+                                <div id={`bs-detail-${row.code}`} className="mr-6 my-2 ml-2 p-3 bg-white dark:bg-slate-950 rounded-md border border-slate-200 dark:border-slate-800 shadow-sm">
                                   <div className="flex items-center justify-between mb-2 text-xs font-bold text-primary border-b pb-1.5">
                                     <span className="flex items-center gap-1">
                                       <FileSignature className="h-3.5 w-3.5" />
@@ -547,8 +547,16 @@ export default function BalanceSheet() {
                                       {queryMeta?.level === "moein" && `جزئیات کدهای تفصیلی و شرح ثبت‌ها (${row.code} - ${row.name})`}
                                       {queryMeta?.level === "detail" && `جزئیات تراکنش‌ها و اسناد زیرمجموعه (${row.code} - ${row.name})`}
                                     </span>
-                                    <span className="text-[11px] text-muted-foreground font-normal">
-                                      تعداد: {row.children.length} ردیف
+                                    <span className="flex items-center gap-2 text-[11px] text-muted-foreground font-normal">
+                                      <span>تعداد: {row.children.length} ردیف</span>
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="gap-1 h-7 px-2 text-[11px] no-print"
+                                        onClick={() => printTable(`#bs-detail-${row.code}`, `${config.title} — جزئیات حساب ${row.code}${row.name ? ` (${row.name})` : ""}`, "landscape")}
+                                      >
+                                        <Printer className="h-3 w-3" /> چاپ این جزئیات
+                                      </Button>
                                     </span>
                                   </div>
 

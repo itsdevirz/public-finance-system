@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { ShieldCheck, Trash2, CheckCircle2, AlertCircle, ArrowDown, Eye, Filter, Search } from "lucide-react";
+import { ShieldCheck, Trash2, CheckCircle2, AlertCircle, ArrowDown, Eye, Filter, Search, Printer } from "lucide-react";
+import { printTable } from "@/lib/printUtils";
 import api from "@/api";
 
 function fmtNum(n) {
@@ -659,7 +660,7 @@ export default function FundingModule() {
               </div>
 
               {/* پنل بازشونده ریز جزئیات گام انتخاب‌شده (Detail Panel) */}
-              <Card className="shadow-lg border-2 border-amber-500/30">
+              <Card id="funding-detail-print" className="shadow-lg border-2 border-amber-500/30">
                 <CardHeader className="pb-3 border-b border-border/50 flex flex-row items-center justify-between">
                   <CardTitle className="text-sm font-bold flex items-center gap-2">
                     <Eye className="h-4 w-4 text-amber-600" />
@@ -675,9 +676,19 @@ export default function FundingModule() {
                       activeStep === "remittances" ? "حواله پرداخت" : "پرداخت قطعی"
                     }
                   </CardTitle>
-                  <Badge variant="outline" className="text-xs font-mono bg-amber-50 text-amber-800 border-amber-300">
-                    ردیف: {selectedAgr.title}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-xs font-mono bg-amber-50 text-amber-800 border-amber-300">
+                      ردیف: {selectedAgr.title}
+                    </Badge>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1 h-8 text-xs no-print"
+                      onClick={() => printTable("#funding-detail-print", `جزئیات دقیق گام - ${selectedAgr.title}`)}
+                    >
+                      <Printer className="h-3.5 w-3.5" /> چاپ این جزئیات
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent className="p-4">
                   {/* ۱. جزئیات بودجه مصوب */}

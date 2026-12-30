@@ -4,6 +4,7 @@ import { getDb } from "../db/index.js";
 import { ObjectId, type Db } from "mongodb";
 import { getAuthTokenFromCookieOrHeader } from "../lib/cookieHelper.js";
 import { resolveIdleTimeoutMinutes, terminateIdleSession } from "../lib/sessionHelper.js";
+import { resolveRolePermissions } from "../lib/rolePermissions.js";
 
 /**
  * Performance: cache the global session idle-timeout policy for a short window.
@@ -97,6 +98,27 @@ export const requireAuth = createMiddleware(async (c, next) => {
       }
     }
 
+    // 🌟 الزام افتا (مورد ۵): تا زمانی که کاربر «اجبار تغییر گذرواژه در اولین ورود» را
+    // انجام نداده باشد، دسترسی به سایر کارکردهای محصول در سمت سرور نیز مسدود است.
+    // (پیش‌تر این اجبار فقط در رابط کاربری بود و با درخواست مستقیم قابل دور زدن بود.)
+    if (user.mustChangePassword === true) {
+      const path = c.req.path;
+      const allowedWhilePasswordChangeRequired = [
+        "/api/auth/change-password",
+        "/api/auth/logout",
+        "/api/auth/inactivity-logout",
+        "/api/auth/me",
+        "/api/security/audit-failure",
+      ];
+      if (!allowedWhilePasswordChangeRequired.some((p) => path.startsWith(p))) {
+        return c.json({
+          success: false,
+          code: "PASSWORD_CHANGE_REQUIRED",
+          message: "برای ادامهٔ کار با سامانه باید گذرواژهٔ خود را تغییر دهید."
+        }, 403);
+      }
+    }
+
     // Token Revocation check
     if (revokedSession) {
       return c.json({ success: false, message: "نشست شما باطل شده است. لطفاً دوباره وارد شوید." }, 401);
@@ -139,10 +161,16 @@ export const requireAuth = createMiddleware(async (c, next) => {
     }
 
     // Attach enriched user information and permissions to Hono context
+    // 🌟 الزام افتا (مورد ۱۶): کاربرانی که پیش‌تر بدون فهرست مجوز ذخیره شده‌اند،
+    // مجوزهای پیش‌فرض نقش خود را دریافت می‌کنند تا در فرم‌های ایجاد داده خطا نگیرند.
+    const effectivePermissions = (user.permissions && Object.keys(user.permissions).length > 0)
+      ? user.permissions
+      : resolveRolePermissions(user.role);
+
     (c.set as any)("jwtPayload", {
       ...payload,
       role: user.role || payload.role || "حسابدار",
-      permissions: user.permissions || {},
+      permissions: effectivePermissions,
     });
 
     await next();

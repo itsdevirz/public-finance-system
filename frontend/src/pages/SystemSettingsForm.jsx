@@ -131,7 +131,7 @@ const INITIAL_SETTINGS = {
   userDataEgressAccessPolicy: {
     enableEgressDataAccessControl: true,
     checkDataType: true,
-    allowedExportDataTypes: ["PDF", "XLSX", "CSV", "JSON"],
+    allowedExportDataTypes: ["PDF", "XLSX", "CSV", "JSON", "XML", "TXT"],
     checkVolumeAndSize: true,
     maxExportRecordsPerRequest: 5000,
     maxExportFileSizeBytes: 20971520,
@@ -1933,7 +1933,19 @@ export default function SystemSettingsForm() {
 
               {/* ─── TAB 5: پشتیبان‌گیری و امنیت (SECURITY & ACCESS CONTROL POLICIES) ─── */}
               {activeTab === "security" && (
-                <div className="space-y-4">
+                <div className="space-y-4 afta-fixed-policy">
+                  {/* 🌟 مورد ۲۲ (افتا): تنظیمات امنیتی ثابت و پیش‌فرض هستند */}
+                  <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30 p-3.5 flex items-start gap-2.5">
+                    <ShieldCheck className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="text-[11.5px] leading-relaxed text-amber-900 dark:text-amber-200">
+                      <span className="font-bold block mb-0.5">
+                        🔒 این پارامترهای امنیتی ثابت و پیش‌فرض هستند و قابل تغییر نیستند
+                      </span>
+                      تمام معیارها و پارامترهای امنیتی این بخش مطابق سند الزامات افتا به‌صورت پیش‌فرض تعیین و
+                      قفل شده‌اند و از طریق رابط کاربری قابل ویرایش نمی‌باشند. این مقادیر در سمت سرور نیز ثابت
+                      هستند و هر درخواست تغییر آن‌ها نادیده گرفته می‌شود.
+                    </div>
+                  </div>
                   {/* نوار کنترل آکاردئون‌های افتا */}
                   <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white p-4 rounded-2xl shadow-md border border-blue-900/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -3297,6 +3309,41 @@ export default function SystemSettingsForm() {
                         />
                         <span>اعمال سقف مجاز رکوردهای خروجی (حداکثر ۵۰۰۰ رکورد در هر درخواست)</span>
                       </label>
+                    </div>
+
+                    {/* فرمت‌های (نوع داده‌های) مجاز برای خروجی */}
+                    <div className="mt-3 rounded-xl border bg-white dark:bg-slate-900 p-3">
+                      <div className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+                        فرمت‌های (نوع داده‌های) مجاز برای خروجی
+                      </div>
+                      <div className="flex flex-wrap gap-x-5 gap-y-2">
+                        {["PDF", "XLSX", "CSV", "JSON", "XML", "TXT"].map((fmt) => {
+                          const list = settings.userDataEgressAccessPolicy?.allowedExportDataTypes || [];
+                          const checked = list.includes(fmt);
+                          return (
+                            <label key={fmt} className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={e => {
+                                  const next = e.target.checked
+                                    ? Array.from(new Set([...list, fmt]))
+                                    : list.filter(x => x !== fmt);
+                                  set("userDataEgressAccessPolicy", {
+                                    ...settings.userDataEgressAccessPolicy,
+                                    allowedExportDataTypes: next
+                                  });
+                                }}
+                                className="h-4 w-4 rounded border-slate-300 text-blue-600"
+                              />
+                              <span className="font-mono">{fmt}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <p className="mt-2 text-[11px] text-slate-400 leading-relaxed">
+                        نوع «XML» برای خروجی رسمی سناما لازم است. با برداشتن تیک هر فرمت، آن نوع خروجی در سراسر سامانه مسدود می‌شود.
+                      </p>
                     </div>
                   </AftaAccordionCard>
 

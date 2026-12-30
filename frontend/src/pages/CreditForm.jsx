@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   Save, Info, CheckCircle2, Pencil, Trash2, Plus, X,
   ChevronLeft, Eye, FileText, AlertTriangle, RefreshCw,
-  BadgeCheck, Bell, Layers,
+  BadgeCheck, Bell, Layers, Printer,
 } from "lucide-react";
 import { PageShell } from "@/components/layout/PageShell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
+import { printTable } from "@/lib/printUtils";
 import api from "@/api";
 import { useFiscalYear } from "@/context/FiscalYearContext";
 import { PersianDatePicker, toPersianDigits } from "@/components/ui/persian-date-picker";
@@ -382,7 +383,7 @@ function CreditModal({ mode, item, onClose, onSaved }) {
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
 
       {/* Panel */}
-      <div className="relative z-10 w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-background shadow-2xl flex flex-col">
+      <div id="credit-detail-print" className="relative z-10 w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-background shadow-2xl flex flex-col">
 
         {/* ── Header ── */}
         <div className="flex items-center justify-between border-b px-6 py-4 bg-muted/30 rounded-t-2xl shrink-0">
@@ -607,7 +608,7 @@ function CreditModal({ mode, item, onClose, onSaved }) {
         </div>
 
         {/* ── Footer ── */}
-        {isEditing && (
+        {isEditing ? (
           <div className="flex items-center gap-2 border-t px-6 py-4 bg-muted/20 rounded-b-2xl shrink-0">
             <Button onClick={handleSave} disabled={!form.creditKind || !form.creditType || saving}
               className="gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground">
@@ -618,6 +619,21 @@ function CreditModal({ mode, item, onClose, onSaved }) {
               <X className="h-4 w-4" />انصراف
             </Button>
           </div>
+        ) : (
+          !isAdd && item && (
+            <div className="flex items-center justify-end gap-2 border-t px-6 py-4 bg-muted/20 rounded-b-2xl shrink-0">
+              <Button
+                variant="outline"
+                onClick={() => printTable("#credit-detail-print", `جزئیات اعتبار — ${CREDIT_TYPE_LABEL[item?.creditType] ?? ""}`)}
+                className="gap-1.5"
+              >
+                <Printer className="h-4 w-4" /> چاپ این جزئیات
+              </Button>
+              <Button variant="outline" onClick={onClose} className="gap-1.5">
+                <X className="h-4 w-4" />بستن
+              </Button>
+            </div>
+          )
         )}
       </div>
     </div>

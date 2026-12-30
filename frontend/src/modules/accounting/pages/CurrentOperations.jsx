@@ -11,9 +11,10 @@ import { encrypt } from "@/lib/crypto";
 import { PersianDatePicker, toPersianDigits } from "@/components/ui/persian-date-picker";
 import {
   Search, Eye, CheckCircle2, AlertCircle, ArrowUpDown, ChevronLeft,
-  ChevronRight, BookOpen, Layers, Trash2, X, RotateCcw, FileText, Save, Sparkles
+  ChevronRight, BookOpen, Layers, Trash2, X, RotateCcw, FileText, Save, Sparkles, Printer
 } from "lucide-react";
 import { INITIAL_TEMPLATES } from "@/data/operationsTemplates";
+import { printTable } from "@/lib/printUtils";
 
 const STATUS_LABEL = { DRAFT: "پیش‌نویس", CONFIRMED: "تایید شده", CANCELLED: "ابطال شده" };
 const STATUS_COLOR = {
@@ -1087,6 +1088,7 @@ export default function CurrentOperations({ categoryFilter = null, pageTitle = "
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              id="current-ops-doc-print"
               className="relative z-10 w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl border bg-background shadow-2xl flex flex-col"
             >
               {/* هدر مودال */}
@@ -1167,7 +1169,15 @@ export default function CurrentOperations({ categoryFilter = null, pageTitle = "
               </div>
 
               {/* فوتر */}
-              <div className="border-t px-6 py-3 bg-muted/20 rounded-b-2xl shrink-0 flex justify-end">
+              <div className="border-t px-6 py-3 bg-muted/20 rounded-b-2xl shrink-0 flex justify-end gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-xs font-bold gap-1.5"
+                  onClick={() => printTable("#current-ops-doc-print", "جزئیات سند صادر شده از الگو")}
+                >
+                  <Printer className="h-3.5 w-3.5" /> چاپ این سند
+                </Button>
                 <Button variant="outline" size="sm" onClick={() => setSelectedDocument(null)} className="text-xs">
                   بستن
                 </Button>

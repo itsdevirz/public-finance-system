@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/table";
 import { PersianDatePicker } from "@/components/ui/persian-date-picker";
 import { cn } from "@/lib/utils";
+import { printTable } from "@/lib/printUtils";
 
 // ─── CONSTANTS & DATA PRESETS ──────────────────────────────────────────────────
 const PERSIAN_MONTHS = [
@@ -801,7 +802,7 @@ export default function MonthlyDepreciationForm() {
       {/* مودال نمایش آرتیکل‌های سند حسابداری */}
       {showVoucherModal && selectedVoucher && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <Card className="w-full max-w-3xl border-border/80 shadow-2xl" dir="rtl">
+          <Card id="monthly-depr-voucher-print" className="w-full max-w-3xl border-border/80 shadow-2xl" dir="rtl">
             <div className="border-b p-4 bg-muted/15 flex justify-between items-center">
               <span className="font-bold text-sm flex items-center gap-1.5"><FileText className="h-4 w-4 text-purple-700" /> سند حسابداری صادر شده استهلاک ماهانه</span>
               <button onClick={() => setShowVoucherModal(false)} className="text-muted-foreground hover:text-foreground">
@@ -862,6 +863,14 @@ export default function MonthlyDepreciationForm() {
             </div>
             
             <div className="border-t p-3 bg-muted/10 flex justify-end gap-2">
+              <Button
+                onClick={() => printTable("#monthly-depr-voucher-print", `سند استهلاک ماهانه — ${selectedVoucher.voucher?.voucher_number ?? ""}`)}
+                variant="outline"
+                size="sm"
+                className="text-xs h-8 gap-1.5"
+              >
+                <Printer className="h-3.5 w-3.5" /> چاپ این سند
+              </Button>
               <Button onClick={() => setShowVoucherModal(false)} variant="outline" size="sm" className="text-xs h-8">بستن</Button>
             </div>
           </Card>

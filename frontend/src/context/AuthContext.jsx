@@ -134,6 +134,10 @@ export function AuthProvider({ children }) {
 
     sessionStorage.removeItem("isOfflineMode");
     sessionStorage.removeItem(SESSION_ENDED_KEY);
+    // 🌟 الزام افتا (مورد ۲۳): زبانه‌های باز کاربر قبلی پاک می‌شوند تا کاربر جدید
+    // هیچ زبانهٔ مدیریتیِ نشست پیشین را در نوار زبانه‌ها نبیند.
+    sessionStorage.removeItem("pfs_open_tabs_v2");
+    sessionStorage.removeItem("pfs_active_tab_v2");
     isLoggingOutRef.current = false;
 
     if (rememberMe) {
@@ -162,8 +166,16 @@ export function AuthProvider({ children }) {
       sessionStorage.removeItem("sessionNotice");
       localStorage.removeItem("sessionNotice");
       sessionStorage.removeItem(SESSION_ENDED_KEY);
+      // 🌟 الزام افتا (مورد ۲۰/۲۳): با خاتمهٔ نشست، زبانه‌های باز نیز پاک می‌شوند.
+      sessionStorage.removeItem("pfs_open_tabs_v2");
+      sessionStorage.removeItem("pfs_active_tab_v2");
       isLoggingOutRef.current = false;
       setUser(null);
+      // 🌟 الزام افتا (مورد ۲۰): پس از خاتمهٔ نشست، کاربر بی‌درنگ به صفحهٔ ورود
+      // هدایت می‌شود و با دکمهٔ «بازگشت» مرورگر به نشست پایان‌یافته برنمی‌گردد.
+      if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+        window.location.replace("/login");
+      }
     }
   }
 

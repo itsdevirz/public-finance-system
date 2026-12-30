@@ -159,8 +159,8 @@ function fmtNum(n) {
 }
 
 function getDefaultId(pathname) {
-  const seg = pathname.split("/").pop();
-  return Object.keys(ROUTE_MAP).find((k) => ROUTE_MAP[k].endsWith(seg)) ?? "list";
+  const seg = pathname.split("/").filter(Boolean).pop() ?? "";
+  return Object.keys(ROUTE_MAP).find((k) => ROUTE_MAP[k].split("/").filter(Boolean).pop() === seg) ?? "list";
 }
 
 export default function DocumentsReport() {
@@ -1420,7 +1420,7 @@ export default function DocumentsReport() {
       {/* مدال مشاهده سند */}
       {selectedDoc && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-background border rounded-xl max-w-3xl w-full p-6 space-y-4 shadow-xl text-right animate-fadeIn" dir="rtl">
+          <div id="doc-report-detail-print" className="bg-background border rounded-xl max-w-3xl w-full p-6 space-y-4 shadow-xl text-right animate-fadeIn" dir="rtl">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
                 <List className="h-4 w-4 text-primary" />
@@ -1466,7 +1466,15 @@ export default function DocumentsReport() {
               </table>
             </div>
 
-            <div className="flex justify-end pt-2">
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs font-bold gap-1 cursor-pointer"
+                onClick={() => printTable("#doc-report-detail-print", `مشخصات سند شماره ${toPersianDigits(getDocNum(selectedDoc))}`)}
+              >
+                <Printer className="h-3.5 w-3.5" /> چاپ این سند
+              </Button>
               <Button variant="outline" size="sm" onClick={() => setSelectedDoc(null)} className="h-8 text-xs font-bold cursor-pointer">
                 بستن
               </Button>

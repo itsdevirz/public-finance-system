@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Trash2, Edit, Save, CheckCircle2, AlertCircle, Search, Filter, ArrowDown, Landmark, Eye } from "lucide-react";
+import { Trash2, Edit, Save, CheckCircle2, AlertCircle, Search, Filter, ArrowDown, Landmark, Eye, Printer } from "lucide-react";
 
 import api from "@/api";
 import { validateAndLogFileUpload } from "@/lib/fileUploadLogger";
+import { printTable } from "@/lib/printUtils";
 import AgreementRegistrationForm from "./AgreementRegistrationForm";
 
 function fmtNum(n) {
@@ -678,7 +679,7 @@ export default function BudgetModule() {
               </div>
 
               {/* پنل بازشونده ریز جزئیات گام انتخاب‌شده (Detail Panel) */}
-              <Card className="shadow-lg border-2 border-primary/20">
+              <Card id="budget-detail-print" className="shadow-lg border-2 border-primary/20">
                 <CardHeader className="pb-3 border-b border-border/50 flex flex-row items-center justify-between">
                   <CardTitle className="text-sm font-bold flex items-center gap-2">
                     <Eye className="h-4 w-4 text-primary" />
@@ -694,9 +695,19 @@ export default function BudgetModule() {
                                       activeStep === "remittances" ? "حواله پرداخت" : "پرداخت قطعی"
                     }
                   </CardTitle>
-                  <Badge variant="outline" className="text-xs font-mono">
-                    ردیف: {selectedAgr.title}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-xs font-mono">
+                      ردیف: {selectedAgr.title}
+                    </Badge>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1 h-8 text-xs no-print"
+                      onClick={() => printTable("#budget-detail-print", `جزئیات دقیق گام - ${selectedAgr.title}`)}
+                    >
+                      <Printer className="h-3.5 w-3.5" /> چاپ این جزئیات
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent className="p-4">
                   {/* ۱. جزئیات بودجه مصوب */}

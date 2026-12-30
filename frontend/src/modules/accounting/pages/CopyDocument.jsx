@@ -9,12 +9,13 @@ import { Badge } from "@/components/ui/badge";
 
 import { PersianDatePicker, toPersianDigits } from "@/components/ui/persian-date-picker";
 import { Separator } from "@/components/ui/separator";
-import { Copy, Plus, Trash2, Search, ChevronDown, FileText, X, ArrowRightLeft, Sliders, CheckSquare, Settings, Eye, Clock, Layers, ShieldCheck } from "lucide-react";
+import { Copy, Plus, Trash2, Search, ChevronDown, FileText, X, ArrowRightLeft, Sliders, CheckSquare, Settings, Eye, Clock, Layers, ShieldCheck, Printer } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import api from "@/api";
 import { cn } from "@/lib/utils";
 import { encrypt } from "@/lib/crypto";
 import { useFiscalYear } from "@/context/FiscalYearContext";
+import { printTable } from "@/lib/printUtils";
 
 const STATUS_LABEL = { DRAFT: "پیش‌نویس", CONFIRMED: "تایید شده", CANCELLED: "ابطال شده" };
 const STATUS_COLOR = {
@@ -1087,7 +1088,7 @@ export default function CopyDocument() {
       {/* Target Lines Detailed Preview Modal */}
       {showPreviewModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-300">
-          <div className="bg-background rounded-2xl border border-border w-full max-w-4xl max-h-[85vh] overflow-hidden shadow-2xl flex flex-col" dir="rtl">
+          <div id="copy-doc-preview-print" className="bg-background rounded-2xl border border-border w-full max-w-4xl max-h-[85vh] overflow-hidden shadow-2xl flex flex-col" dir="rtl">
             <div className="p-4 bg-muted/30 border-b flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-foreground">پیش‌نمایش تفصیلی آرتیکل‌های سند کپی شده</h3>
@@ -1134,7 +1135,12 @@ export default function CopyDocument() {
                 <span>جمع بدهکار: <span className="font-mono text-blue-700">{targetPreview.debit.toLocaleString("fa-IR")} ریال</span></span>
                 <span>جمع بستانکار: <span className="font-mono text-rose-700">{targetPreview.credit.toLocaleString("fa-IR")} ریال</span></span>
               </div>
-              <Button onClick={() => setShowPreviewModal(false)} className="h-9 px-5 bg-primary">بستن پیش‌نمایش</Button>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" onClick={() => printTable("#copy-doc-preview-print", "پیش‌نمایش تفصیلی آرتیکل‌های سند کپی شده")} className="h-9 gap-1.5">
+                  <Printer className="h-3.5 w-3.5" /> چاپ این سند
+                </Button>
+                <Button onClick={() => setShowPreviewModal(false)} className="h-9 px-5 bg-primary">بستن پیش‌نمایش</Button>
+              </div>
             </div>
           </div>
         </div>

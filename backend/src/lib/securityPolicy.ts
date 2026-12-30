@@ -866,7 +866,8 @@ export const DEFAULT_SECURITY_POLICY: SecurityPolicyConfig = {
   userDataEgressAccessPolicy: {
     enableEgressDataAccessControl: true,
     checkDataType: true,
-    allowedExportDataTypes: ["PDF", "XLSX", "CSV", "JSON"],
+    // خروجی رسمی سناما (XML) و فایل متنی (TXT) نیز خروجی‌های مجاز محصول هستند
+    allowedExportDataTypes: ["PDF", "XLSX", "CSV", "JSON", "XML", "TXT"],
     checkVolumeAndSize: true,
     maxExportRecordsPerRequest: 5000,
     maxExportFileSizeBytes: 20971520,

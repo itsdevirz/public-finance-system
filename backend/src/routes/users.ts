@@ -3,6 +3,7 @@ import { getDb } from "../db/index.js";
 import { ObjectId } from "mongodb";
 import { hashPassword } from "../lib/auth.js";
 import { validatePassword } from "../lib/securityPolicy.js";
+import { resolveRolePermissions } from "../lib/rolePermissions.js";
 import { logAuditEvent, AFTA_LOG_EVENT_TYPES, verifyLogIntegrity, signExistingLogs, extractClientIp } from "../lib/auditLogger.js";
 import { getShamsiDetails } from "../lib/shamsi.js";
 import { pruneExpiredSessions } from "../lib/sessionHelper.js";
@@ -85,14 +86,17 @@ router.post("/", async (c) => {
       authMethod: body.authMethod || "PASSWORD",
       ipRestriction: body.ipRestriction || "",
       allowOutside: !!body.allowOutside,
-      // 🌟 الزام افتا (مورد ۱۷): اجبار تغییر رمز عبور در اولین ورود
-      mustChangePassword: !!body.mustChangePassword,
+      // 🌟 الزام افتا (مورد ۵): کاربر جدید در اولین ورود باید گذرواژهٔ تعیین‌شده توسط
+      // مدیر را تغییر دهد؛ مگر اینکه مدیر صریحاً این اجبار را غیرفعال کند.
+      mustChangePassword: body.mustChangePassword !== false,
       maxFailedAttempts: Math.max(1, Math.floor(Number(body.maxFailedAttempts) || 5)),
       lockoutDuration: Math.max(1, Math.floor(Number(body.lockoutDuration) || 15)),
       maxConcurrentSessions: Math.max(1, Math.floor(Number(body.maxConcurrentSessions) || 1)),
       idleTimeoutMinutes: body.idleTimeoutMinutes !== undefined && body.idleTimeoutMinutes !== null && body.idleTimeoutMinutes !== "" ? Math.min(30, Math.max(1, Math.floor(Number(body.idleTimeoutMinutes)))) : null,
       role: body.role || "حسابدار",
-      permissions: body.permissions || {},
+      // 🌟 الزام افتا (مورد ۱۶): اگر فهرست مجوزها ارسال نشود، مجوزهای پیش‌فرض
+      // همان نقش اعمال می‌شود تا کاربر در فرم‌های ایجاد داده با خطای غیرمنتظره مواجه نشود.
+      permissions: resolveRolePermissions(body.role || "حسابدار", body.permissions),
       financialLimitMin: Number(body.financialLimitMin) || 0,
       financialLimitMax: Number(body.financialLimitMax) || 0,
       allowedCostCenters: body.allowedCostCenters || [],
@@ -266,7 +270,10 @@ router.post("/:id", async (c) => {
           "set.users": true, "set.year": true, "audit.view": true
         };
       } else {
-        updateData.permissions = body.permissions || existingUser.permissions;
+        // 🌟 الزام افتا (مورد ۱۶): اگر مجوزها ارسال نشده باشد، پیش‌فرض نقش جدید اعمال می‌شود.
+        updateData.permissions = (body.permissions && Object.keys(body.permissions).length > 0)
+          ? body.permissions
+          : resolveRolePermissions(updateData.role, existingUser.permissions);
       }
 
       updateData.financialLimitMin = body.financialLimitMin !== undefined ? Number(body.financialLimitMin) : existingUser.financialLimitMin;
@@ -289,6 +296,9 @@ router.post("/:id", async (c) => {
         return c.json({ success: false, message: passCheck.message }, 400);
       }
       updateData.password = await hashPassword(body.password.trim());
+      // 🌟 الزام افتا (مورد ۵): گذرواژه‌ای که مدیر تعیین می‌کند گذرواژهٔ موقت است و
+      // کاربر باید در نخستین ورود آن را تغییر دهد.
+      updateData.mustChangePassword = body.mustChangePassword === false ? false : true;
     }
 
     await db.collection("users").updateOne(

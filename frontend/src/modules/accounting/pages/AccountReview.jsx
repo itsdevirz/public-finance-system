@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import api from "@/api";
-import { printTable } from "@/lib/printUtils";
+import { printTable, printHtml, escapeHtml, formatRial } from "@/lib/printUtils";
 import subAccountTitles from "@/data/subAccountTitles.json";
 import { cn } from "@/lib/utils";
 
@@ -72,6 +72,62 @@ function balanceColor(nature) {
   if (nature === "بدهکار")   return "text-blue-700";
   if (nature === "بستانکار") return "text-rose-700";
   return "text-emerald-700";
+}
+
+const faNum = (n) => Number(n || 0).toLocaleString("fa-IR");
+
+// ─── چاپ اختصاصی جزئیات یک حساب / سند ───────────────────────────────────────
+function printAccountDetail(row, metaLabel) {
+  const details = Array.isArray(row.details) && row.details.length > 0 ? row.details : [row];
+  const totalDebit  = details.reduce((a, d) => a + (Number(d.debit)  || 0), 0);
+  const totalCredit = details.reduce((a, d) => a + (Number(d.credit) || 0), 0);
+  const code = row.account_code ?? row.nominee_code ?? "—";
+  const name = row.account_name ?? row.person_name ?? "—";
+  const diff = totalDebit - totalCredit;
+  const nature = row.nature || (diff > 0 ? "بدهکار" : diff < 0 ? "بستانکار" : "تراز");
+  const reportLabel = metaLabel || "مرور حساب‌ها";
+
+  const rowsHtml = details.map((d, i) => `
+    <tr>
+      <td style="text-align:center">${faNum(i + 1)}</td>
+      <td style="text-align:center">${escapeHtml(d.doc_number || d.doc_id || "—")}</td>
+      <td style="text-align:center">${escapeHtml(d.doc_date || "—")}</td>
+      <td>${escapeHtml(d.description || "سند حسابداری معین")}</td>
+      <td style="text-align:left">${formatRial(d.debit)}</td>
+      <td style="text-align:left">${formatRial(d.credit)}</td>
+    </tr>`).join("");
+
+  const body = `
+    <table>
+      <tbody>
+        <tr><th style="width:120px">کد حساب</th><td>${escapeHtml(code)}</td><th style="width:120px">عنوان حساب</th><td>${escapeHtml(name)}</td></tr>
+        <tr><th>بدهکار (ریال)</th><td>${formatRial(totalDebit)}</td><th>بستانکار (ریال)</th><td>${formatRial(totalCredit)}</td></tr>
+        <tr><th>مانده (ریال)</th><td>${formatRial(Math.abs(diff))}</td><th>ماهیت</th><td>${escapeHtml(nature)}</td></tr>
+        <tr><th>تعداد اسناد</th><td>${faNum(details.length)}</td><th>گزارش</th><td>${escapeHtml(reportLabel)}</td></tr>
+      </tbody>
+    </table>
+    <table>
+      <thead>
+        <tr>
+          <th style="text-align:center;width:36px">#</th>
+          <th>شماره سند</th>
+          <th style="text-align:center">تاریخ سند</th>
+          <th>شرح تراکنش</th>
+          <th style="text-align:left">بدهکار (ریال)</th>
+          <th style="text-align:left">بستانکار (ریال)</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+      <tfoot>
+        <tr>
+          <th colspan="4" style="text-align:right">جمع کل</th>
+          <th style="text-align:left">${formatRial(totalDebit)}</th>
+          <th style="text-align:left">${formatRial(totalCredit)}</th>
+        </tr>
+      </tfoot>
+    </table>`;
+
+  printHtml(`ریز اسناد و تراکنش‌های حساب ${code} (${name})`, body, "portrait");
 }
 
 // ─── تعریف ستون‌ها برای هر سطح ───────────────────────────────────────────────
@@ -524,6 +580,7 @@ export default function AccountReview() {
                                 <th className="px-3 py-2.5 text-right">تاریخ</th>
                               </>
                             )}
+                            <th className="px-3 py-2.5 text-center w-16 no-print">عملیات</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -568,16 +625,36 @@ export default function AccountReview() {
                                         {row.doc_count} سند (کلیک جهت ریز)
                                       </span>
                                     </td>
+                                    <td className="px-3 py-3 text-center whitespace-nowrap no-print">
+                                      <button
+                                        type="button"
+                                        title="چاپ جزئیات این حساب"
+                                        onClick={(e) => { e.stopPropagation(); printAccountDetail(row, meta?.label); }}
+                                        className="inline-flex items-center justify-center h-7 w-7 rounded-md border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
+                                      >
+                                        <Printer className="h-3.5 w-3.5" />
+                                      </button>
+                                    </td>
                                   </tr>
 
                                   {/* سطر زیرمجموعه بازشونده تراکنش‌های ریز این کد معین */}
                                   {isExpanded && (
                                     <tr className="bg-muted/30 border-b">
-                                      <td colSpan={8} className="p-3 pr-8">
+                                      <td colSpan={9} className="p-3 pr-8">
                                         <div className="bg-background border border-primary/20 rounded-xl p-3 shadow-xs space-y-2">
                                           <div className="flex items-center justify-between text-xs font-bold text-primary border-b pb-2">
                                             <span>ریز اسناد و تراکنش‌های کد معین {row.account_code} ({row.account_name})</span>
-                                            <span>تعداد اسناد: {row.doc_count}</span>
+                                            <div className="flex items-center gap-2">
+                                              <span className="font-normal text-muted-foreground">تعداد اسناد: {row.doc_count}</span>
+                                              <button
+                                                type="button"
+                                                onClick={() => printAccountDetail(row, meta?.label)}
+                                                className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors no-print"
+                                              >
+                                                <Printer className="h-3.5 w-3.5" />
+                                                چاپ این حساب
+                                              </button>
+                                            </div>
                                           </div>
                                           <div className="overflow-x-auto">
                                             <table className="w-full text-xs text-right">
@@ -624,6 +701,16 @@ export default function AccountReview() {
                                 <td className="px-3 py-2 text-center"><NatureBadge nature={row.nature} /></td>
                                 <td className="px-3 py-2 font-mono text-right">{row.doc_number || "—"}</td>
                                 <td className="px-3 py-2 font-mono text-right">{row.doc_date || "—"}</td>
+                                <td className="px-3 py-2 text-center no-print">
+                                  <button
+                                    type="button"
+                                    title="چاپ جزئیات این ردیف"
+                                    onClick={() => printAccountDetail(row, meta?.label)}
+                                    className="inline-flex items-center justify-center h-7 w-7 rounded-md border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
+                                  >
+                                    <Printer className="h-3.5 w-3.5" />
+                                  </button>
+                                </td>
                               </tr>
                             );
                           })}
@@ -643,7 +730,7 @@ export default function AccountReview() {
                             <td className="px-3 py-2.5 text-left font-mono tabular-nums whitespace-nowrap">
                               {fmtNum(Math.abs(totals.balance ?? 0))}
                             </td>
-                            <td colSpan={3} />
+                            <td colSpan={isAggregated && !isPersonMode ? 3 : 4} />
                           </tr>
                         </tfoot>
                       </table>

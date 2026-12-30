@@ -359,3 +359,19 @@
     margin: 10mm;
   }
 }
+
+/* 🌟 مورد ۲۲ افتا: پارامترهای امنیتی ثابت و فقط‌خواندنی */
+.afta-fixed-policy input,
+.afta-fixed-policy textarea,
+.afta-fixed-policy select {
+  pointer-events: none !important;
+  cursor: not-allowed !important;
+  background-color: hsl(var(--muted)) !important;
+  color: hsl(var(--muted-foreground)) !important;
+  opacity: 0.85 !important;
+}
+
+.afta-fixed-policy label {
+  pointer-events: none !important;
+  cursor: default !important;
+}

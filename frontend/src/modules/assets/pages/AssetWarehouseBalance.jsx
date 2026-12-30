@@ -10,6 +10,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { PersianDatePicker } from "@/components/ui/persian-date-picker";
 import { useInventory } from "@/context/InventoryContext";
 import { cn } from "@/lib/utils";
+import { printTable } from "@/lib/printUtils";
 
 const GROUPS = [
   { value: "all", label: "همه گروه‌ها" },
@@ -306,7 +307,7 @@ export default function AssetWarehouseBalance() {
       {/* مودال کاردکس کالا */}
       {kardexItem && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <Card className="w-full max-w-3xl shadow-2xl bg-white animate-in zoom-in-95 duration-200">
+          <Card id="kardex-print" className="w-full max-w-3xl shadow-2xl bg-white animate-in zoom-in-95 duration-200">
             <CardContent className="p-6 text-right" dir="rtl">
               <div className="flex items-center justify-between pb-3 mb-4 border-b">
                 <div>
@@ -384,7 +385,15 @@ export default function AssetWarehouseBalance() {
                 </Table>
               </div>
 
-              <div className="flex justify-end mt-6">
+              <div className="flex justify-end gap-2 mt-6">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => printTable("#kardex-print", `کاردکس کالا ${kardexItem.itemCode} — ${kardexItem.itemName ?? ""}`)}
+                  className="gap-1.5 text-xs"
+                >
+                  <Printer className="h-3.5 w-3.5" /> چاپ این کاردکس
+                </Button>
                 <Button size="sm" onClick={() => setKardexItem(null)} className="bg-slate-800 hover:bg-slate-900 text-white text-xs">
                   بستن کارتکس
                 </Button>

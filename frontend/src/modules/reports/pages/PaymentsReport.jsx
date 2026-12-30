@@ -74,8 +74,8 @@ function fmtNum(n) {
 }
 
 function getDefaultId(pathname) {
-  const seg = pathname.split("/").pop();
-  return Object.keys(ROUTE_MAP).find((k) => ROUTE_MAP[k].endsWith(seg)) ?? "receipts";
+  const seg = pathname.split("/").filter(Boolean).pop() ?? "";
+  return Object.keys(ROUTE_MAP).find((k) => ROUTE_MAP[k].split("/").filter(Boolean).pop() === seg) ?? "receipts";
 }
 
 export default function PaymentsReport() {

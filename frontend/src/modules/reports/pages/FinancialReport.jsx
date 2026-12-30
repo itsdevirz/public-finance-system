@@ -53,8 +53,8 @@ function today() {
 }
 
 function getDefaultId(pathname) {
-  const seg = pathname.split("/").pop();
-  return Object.keys(ROUTE_MAP).find((k) => ROUTE_MAP[k].endsWith(seg)) ?? "balance-sheet";
+  const seg = pathname.split("/").filter(Boolean).pop() ?? "";
+  return Object.keys(ROUTE_MAP).find((k) => ROUTE_MAP[k].split("/").filter(Boolean).pop() === seg) ?? "balance-sheet";
 }
 
 export default function FinancialReport() {

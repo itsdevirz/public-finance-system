@@ -5,7 +5,7 @@ import {
   ChevronDown, ChevronUp, X, Filter, AlertTriangle,
   CheckCircle2, Clock, Ban, Hash, CalendarDays,
   Layers, ChevronsUpDown, Edit3, Trash2, GitFork,
-  Building2,
+  Building2, Printer,
 } from "lucide-react";
 import { PageShell } from "@/components/layout/PageShell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +19,7 @@ import { useDepartment } from "@/context/DepartmentContext";
 import { useAuth } from "@/context/AuthContext";
 import { toPersianDigits } from "@/components/ui/persian-date-picker";
 import { DocWorkflowTreeModal } from "@/modules/accounting/components/DocWorkflowTreeModal";
+import { printTable } from "@/lib/printUtils";
 
 // ─── ثوابت و روال کارتابل ──────────────────────────────────────────────────────
 const DOC_TYPE_LABEL = {
@@ -356,7 +357,7 @@ function DocDetailModal({ doc, onClose, onDelete, onWorkflowApprove, onWorkflowR
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" dir="rtl">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl border bg-background shadow-2xl flex flex-col">
+      <div id="doc-detail-modal-print" className="relative z-10 w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl border bg-background shadow-2xl flex flex-col">
 
         {/* header */}
         <div className="flex items-center justify-between border-b px-6 py-4 bg-muted/30 rounded-t-2xl shrink-0">
@@ -545,9 +546,19 @@ function DocDetailModal({ doc, onClose, onDelete, onWorkflowApprove, onWorkflowR
               </Button>
             )}
           </div>
-          <Button variant="outline" size="sm" onClick={onClose} className="gap-1.5 text-xs">
-            <X className="h-3.5 w-3.5" />بستن
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => printTable("#doc-detail-modal-print", `جزئیات سند ${doc.document_number ?? ""}`)}
+              className="gap-1.5 text-xs font-bold cursor-pointer"
+            >
+              <Printer className="h-3.5 w-3.5" /> چاپ این سند
+            </Button>
+            <Button variant="outline" size="sm" onClick={onClose} className="gap-1.5 text-xs">
+              <X className="h-3.5 w-3.5" />بستن
+            </Button>
+          </div>
         </div>
       </div>
     </div>
