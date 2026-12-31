@@ -5,6 +5,34 @@ import https from "node:https";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+// ── نمایش درست متن فارسی در کنسول ویندوز ──
+// برخی ترمینال‌های ویندوز موتور «دوجهته» (BiDi) ندارند و متن فارسی را برعکس نشان می‌دهند.
+// این تابع خطوط فارسی را به «ترتیب بصری» برمی‌گرداند؛ خطوط انگلیسی دست‌نخورده می‌مانند.
+const RTL_RE = /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const LTR_RE = /[0-9A-Za-z\u0660-\u0669\u06F0-\u06F9]/;
+function fa(message) {
+  if (process.platform !== "win32") return message;
+  // فقط روی کنسول واقعی تبدیل می‌شود؛ هنگام هدایت به فایل، متن اصلی دست‌نخورده می‌ماند.
+  if (!process.stdout.isTTY && !process.stderr.isTTY) return message;
+  return message
+    .split("\n")
+    .map((line) => {
+      if (!RTL_RE.test(line)) return line;
+      const lead = (line.match(/^[ \t]+/) || [""])[0];
+      const body = line.slice(lead.length);
+      const runs = [];
+      for (const ch of body) {
+        const cls = RTL_RE.test(ch) ? "R" : LTR_RE.test(ch) ? "L" : "N";
+        const last = runs[runs.length - 1];
+        if (last && (cls === "N" || last.cls === cls)) last.t += ch;
+        else runs.push({ cls, t: ch });
+      }
+      runs.reverse();
+      return lead + runs.map((r) => (r.cls === "R" ? Array.from(r.t).reverse().join("") : r.t)).join("");
+    })
+    .join("\n");
+}
+
 // 🌟 الزام افتا (بند ۵): تمام ارتباطات محصول باید بر بستر HTTPS باشد.
 // در محیط توسعه، هم سرور فرانت‌اند روی HTTPS بالا می‌آید و هم پروکسی «/api» به بک‌اند
 // امن وصل می‌شود؛ بنابراین مرورگر همهٔ درخواست‌ها را «هم‌مبدأ و امن» می‌بیند و هیچ
@@ -111,13 +139,13 @@ const backendGuardPlugin = {
   configureServer(server) {
     probeBackend(proxyTarget).then((ok) => {
       if (ok) {
-        server.config.logger.info(`\n🔒 پروکسی /api به بکاند امن وصل است: ${proxyTarget}\n`);
+        server.config.logger.info(fa(`\n🔒 پروکسی /api به بکاند امن وصل است: ${proxyTarget}\n`));
       } else {
-        server.config.logger.warn(
+        server.config.logger.warn(fa(
           `\n⚠️  بکاند روی «${proxyTarget}» پاسخ نداد.\n` +
           `   بکاند را اجرا/ری‌استارت کنید تا روی همان اسکیم بالا بیاید، وگرنه ورود با\n` +
           `   پیام «خطا در ارتباط با سرور» ناموفق می‌شود.\n`
-        );
+        ));
       }
     });
   },

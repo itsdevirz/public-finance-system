@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { fa } from "./consoleFa.js";
 
 export interface UpdateManifest {
   version: string;
@@ -24,7 +25,7 @@ export function verifyUpdateSignature(
     const signature = Buffer.from(signatureHex, "hex");
     return verifier.verify(publicKeyPem, signature);
   } catch (error) {
-    console.error("خطا در بررسی امضای دیجیتال به‌روزرسانی:", error);
+    console.error(fa("خطا در بررسی امضای دیجیتال به‌روزرسانی:"), error);
     return false;
   }
 }

@@ -23,6 +23,7 @@ import { logAuditEvent, AFTA_LOG_EVENT_TYPES, startAuditLogAutoCleanupCron } fro
 import { validateSecureFailureState } from "./lib/securityPolicy.js";
 import { DEFAULT_SECURITY_POLICY, type TlsServerPolicy } from "./lib/securityPolicy.js";
 import { buildTlsServerOptions } from "./lib/tlsServerOptions.js";
+import { fa } from "./lib/consoleFa.js";
 
 import authRouter from "./routes/auth.js";
 import deviceAuthRouter from "./routes/deviceAuth.js";
@@ -468,7 +469,7 @@ if (frontendDist) {
       return c.json({ success: false, message: "رابط کاربری ساخته نشده است" }, 404);
     }
   });
-  console.log(`🖥️  رابط کاربری ساخته‌شده روی همان پورت امن ارائه می‌شود: ${frontendDist}`);
+  console.log(fa(`🖥️  رابط کاربری ساخته‌شده روی همان پورت امن ارائه می‌شود: ${frontendDist}`));
 }
 
 
@@ -558,13 +559,13 @@ connectDb().then(async () => {
         : "TLS OFF";
       console.log(`🚀 Server running securely on ${scheme}://${host}:${port} (${tlsInfo} | Auto Log Retention & FPT_FLS.1.1 Secure Failure State Active)`);
       if (tlsEnabled) {
-        console.log(`🔐 الزام افتا بند ۷ برقرار است: این پورت TLS 1.2 و TLS 1.3 را ارائه می‌کند.`);
+        console.log(fa(`🔐 الزام افتا بند ۷ برقرار است: این پورت TLS 1.2 و TLS 1.3 را ارائه می‌کند.`));
       } else {
         console.warn(
-          "⚠️  هشدار افتا (بند ۷): این پورت TLS ارائه نمی‌کند و روی HTTP است.\n" +
+          fa("⚠️  هشدار افتا (بند ۷): این پورت TLS ارائه نمی‌کند و روی HTTP است.\n" +
           "   برای پشتیبانی از TLS 1.2/1.3 یک گواهی در backend/certs/server.pfx قرار دهید\n" +
           "   (با scripts/make-dev-cert.ps1 بسازید) یا متغیرهای HTTPS_PFX_FILE / HTTPS_KEY_FILE+HTTPS_CERT_FILE را تنظیم کنید،\n" +
-          "   سپس سرویس را ری‌استارت کنید."
+          "   سپس سرویس را ری‌استارت کنید.")
         );
       }
     });
@@ -595,11 +596,11 @@ connectDb().then(async () => {
             createServer: createHttpServer,
           },
           () => {
-            console.log(`↪️  همهٔ درخواست‌های HTTP روی پورت ${httpRedirectPort} به‌صورت خودکار به HTTPS هدایت می‌شوند.`);
+            console.log(fa(`↪️  همهٔ درخواست‌های HTTP روی پورت ${httpRedirectPort} به‌صورت خودکار به HTTPS هدایت می‌شوند.`));
           }
         );
       } catch (err: any) {
-        console.warn(`⚠️ فعال‌سازی هدایت HTTP→HTTPS روی پورت ${httpRedirectPort} ممکن نشد: ${err.message}`);
+        console.warn(fa(`⚠️ فعال‌سازی هدایت HTTP→HTTPS روی پورت ${httpRedirectPort} ممکن نشد: ${err.message}`));
       }
     }
 
@@ -625,20 +626,20 @@ connectDb().then(async () => {
             serverOptions: mtlsServerOptions,
           },
           () => {
-            console.log(`🔐 پورت ورود با گواهی دیجیتال (mTLS) فعال است: https://${host}:${certLoginPort} (CA: ${clientCaFile})`);
+            console.log(fa(`🔐 پورت ورود با گواهی دیجیتال (mTLS) فعال است: https://${host}:${certLoginPort} (CA: ${clientCaFile})`));
           }
         );
       } catch (mtlsErr: any) {
-        console.error(`⚠️  راه‌اندازی پورت ورود با گواهی (mTLS) ناموفق بود: ${mtlsErr?.message}`);
+        console.error(fa(`⚠️  راه‌اندازی پورت ورود با گواهی (mTLS) ناموفق بود: ${mtlsErr?.message}`));
       }
     }
   } catch (tlsErr: any) {
     // 🌟 شکست امن (Fail Closed): در صورت خرابی گواهی/پیکربندی TLS، سرویس بالا نمی‌آید
     // تا هرگز به‌صورت ناامن (HTTP) در دسترس قرار نگیرد.
     console.error(
-      "❌ راه‌اندازی HTTPS/TLS ناموفق بود و سرویس به‌صورت امن متوقف شد.\n" +
+      fa("❌ راه‌اندازی HTTPS/TLS ناموفق بود و سرویس به‌صورت امن متوقف شد.\n" +
       "   گواهی (backend/certs/server.pfx یا متغیرهای HTTPS_*) و رمز عبور آن را بررسی کنید.\n" +
-      `   جزئیات: ${tlsErr?.message}`
+      `   جزئیات: ${tlsErr?.message}`)
     );
     process.exit(1);
   }
