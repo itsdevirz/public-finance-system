@@ -1,4 +1,5 @@
 import { Db, ObjectId } from "mongodb";
+import { getDb } from "../db/index.js";
 import { DEFAULT_SECURITY_POLICY } from "./securityPolicy.js";
 import { logAuditEvent, AFTA_LOG_EVENT_TYPES } from "./auditLogger.js";
 
@@ -140,21 +141,25 @@ export async function pruneExpiredSessions(db: Db, userId?: ObjectId | string) {
       if (isIdleTimeout || isAbsoluteExpiration) {
         expiredIds.push(session._id);
         const logoutReason = isIdleTimeout ? "غیرفعال بودن" : "انقضای سقف زمانی نشست";
+        const measuredIdleMinutes = Math.max(1, Math.round(idleMinutes));
         if (session.token) {
           await db.collection("revoked_tokens").updateOne(
             { token: session.token },
-            { $set: { token: session.token, revokedAt: new Date().toISOString(), reason: `انقضای خودکار نشست به دلیل ${logoutReason} (آستانه ${effectiveIdleTimeout} دقیقه)` } },
+            { $set: { token: session.token, revokedAt: new Date().toISOString(), reason: `انقضای خودکار نشست به دلیل ${logoutReason} (مدت واقعی عدم فعالیت ${measuredIdleMinutes} دقیقه، آستانه ${effectiveIdleTimeout} دقیقه)` } },
             { upsert: true }
           );
         }
 
         // 🌟 ثبت‌نشان خروج کاربر غیرفعال (با ذکر علت خروج: غیرفعال بودن) - الزام FTA_SSL.3.1 افتا
+        // «مدت واقعی عدم فعالیت» جداگانه درج می‌شود تا با «آستانه» اشتباه گرفته نشود؛
+        // آستانه یعنی حد مجاز (مثلاً ۳۰ دقیقه) و مدت واقعی یعنی زمانی که نشست واقعاً بی‌استفاده مانده است.
         try {
           await logAuditEvent({
             userId: session.userId || "system",
+            // سند نشست، نقش را در فیلد role نگه می‌دارد (نه userRole)؛ خواندن هر دو از نمایش نقش نادرست جلوگیری می‌کند.
             username: session.username || "کاربر ناشناس",
-            userRole: session.userRole || "کاربر",
-            action: `خاتمه دادن به نشست غیرفعال کاربر (علت خروج: ${logoutReason} - آستانه عدم فعالیت ${effectiveIdleTimeout} دقیقه - الزام FTA_SSL.3.1 افتا)`,
+            userRole: session.role || session.userRole || "کاربر",
+            action: `خاتمه دادن به نشست غیرفعال کاربر (علت خروج: ${logoutReason} - مدت واقعی عدم فعالیت ${measuredIdleMinutes} دقیقه - آستانه عدم فعالیت ${effectiveIdleTimeout} دقیقه - الزام FTA_SSL.3.1 افتا)`,
             eventType: AFTA_LOG_EVENT_TYPES.INACTIVE_USER_LOGOUT,
             resource: "session_management",
             result: "SUCCESS",
@@ -163,8 +168,10 @@ export async function pruneExpiredSessions(db: Db, userId?: ObjectId | string) {
             details: {
               sessionId: String(session._id),
               logoutReason,
-              idleMinutes: Math.round(idleMinutes),
+              idleMinutes: measuredIdleMinutes,
               configuredIdleTimeoutMinutes: effectiveIdleTimeout,
+              lastActivity: session.lastActivity || session.createdAt || null,
+              detectedAt: new Date().toISOString(),
               aftaRequirement: "FTA_SSL.3.1"
             }
           });
@@ -187,4 +194,32 @@ export async function pruneExpiredSessions(db: Db, userId?: ObjectId | string) {
     }
     return await db.collection("active_sessions").find(query).toArray();
   }
+}
+
+/**
+ * 🌟 الزمان‌بندی خودکار خاتمهٔ نشست‌های غیرفعال (الزام FTA_SSL.3.1 افتا).
+ *
+ * بدون این زمان‌بندی، نشستی که رها شده است (مثلاً کاربر مرورگر را بسته یا دستگاه را
+ * عوض کرده و هرگز «خروج» نزده) تا نخستین ورود بعدی یا نخستین مشاهدهٔ فهرست نشست‌ها
+ * باز می‌ماند؛ در نتیجه ثبت‌نشان «خروج به علت عدم فعالیت» با چند ساعت تأخیر و در
+ * زمانی نامرتبط (مثلاً همان لحظهٔ ورود جدید) نوشته می‌شد و بازرس را گمراه می‌کرد.
+ *
+ * با این کار، محصول خودش نشست غیرفعال را نزدیک همان آستانهٔ پیکربندی‌شده می‌بندد و
+ * زمان ثبت‌نشان، زمان واقعی خاتمهٔ نشست است.
+ */
+export function startIdleSessionAutoTerminationCron(): void {
+  const INTERVAL_MS = 60 * 1000; // بررسی هر یک دقیقه؛ آستانهٔ عدم فعالیت بر حسب دقیقه تنظیم می‌شود
+
+  const tick = () => {
+    try {
+      pruneExpiredSessions(getDb()).catch((err) =>
+        console.error("Scheduled idle session termination failed:", err)
+      );
+    } catch (err) {
+      console.error("Scheduled idle session termination failed:", err);
+    }
+  };
+
+  tick(); // اجرای فوری در استارت‌آپ
+  setInterval(tick, INTERVAL_MS);
 }

@@ -764,7 +764,9 @@ describe("🛡️ Comprehensive Security Test Suite", () => {
       app.use("*", securityHeaders);
       app.get("/test-headers", (c) => c.json({ ok: true }));
 
-      const res = await app.request("http://localhost/test-headers");
+      // 🌟 سرآیند HSTS طبق RFC 6797 فقط روی اتصال HTTPS ارسال می‌شود؛ پس درخواست آزمون
+      // نیز باید روی HTTPS باشد تا همان رفتار واقعی محصول سنجیده شود.
+      const res = await app.request("https://localhost/test-headers");
       assert.strictEqual(res.status, 200);
 
       // 1. Strict-Transport-Security

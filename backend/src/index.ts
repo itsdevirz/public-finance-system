@@ -20,6 +20,7 @@ import { rateLimiter } from "./middleware/rateLimiter.js";
 import { inputSanitizer } from "./middleware/inputSanitizer.js";
 import { csrfProtection } from "./middleware/csrfProtection.js";
 import { logAuditEvent, AFTA_LOG_EVENT_TYPES, startAuditLogAutoCleanupCron } from "./lib/auditLogger.js";
+import { startIdleSessionAutoTerminationCron } from "./lib/sessionHelper.js";
 import { validateSecureFailureState } from "./lib/securityPolicy.js";
 import { DEFAULT_SECURITY_POLICY, type TlsServerPolicy } from "./lib/securityPolicy.js";
 import { buildTlsServerOptions } from "./lib/tlsServerOptions.js";
@@ -475,6 +476,8 @@ if (frontendDist) {
 
 connectDb().then(async () => {
   startAuditLogAutoCleanupCron();
+  // 🌟 الزام FTA_SSL.3.1: خاتمهٔ خودکار نشست‌های غیرفعال، مستقل از ورود بعدی کاربر
+  startIdleSessionAutoTerminationCron();
   const port = Number(process.env.PORT) || 8000;
   const host = process.env.HOST || "0.0.0.0";
 
