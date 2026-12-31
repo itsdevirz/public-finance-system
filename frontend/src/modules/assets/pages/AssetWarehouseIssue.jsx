@@ -38,7 +38,7 @@ const INITIAL_ITEM = {
 const INITIAL_FORM = {
   issueNo: "",
   issueDate: "",
-  warehouseId: "WH-001",
+  warehouseId: "",
   receiverName: "",
   orgUnit: "",
   costCenter: "",
@@ -89,7 +89,7 @@ export default function AssetWarehouseIssue() {
     setForm({
       ...INITIAL_FORM,
       issueNo: generateAutoNo(),
-      issueDate: "1404/07/10"
+      issueDate: ""
     });
     setSelectedIssueId(null);
     setCurrentItem(INITIAL_ITEM);

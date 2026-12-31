@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Play, Trash2, Printer, FileSpreadsheet, Eye, ShieldAlert, CheckCircle2, ChevronDown, ChevronUp, X, FileText } from "lucide-react";
 import { PageShell } from "@/components/layout/PageShell";
 import api from "@/api";
+import { useAssets } from "@/context/AssetContext";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
@@ -20,48 +21,7 @@ const PERSIAN_MONTHS = [
   "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
 ];
 
-const ASSET_GROUPS = [
-  "تجهیزات اداری",
-  "وسایل نقلیه",
-  "ساختمان و ابنیه",
-  "رایانه و ملزومات فناوری",
-  "ماشین‌آلات و تجهیزات کارگاهی",
-  "ابزارآلات"
-];
-
-const ASSET_SUBGROUPS = {
-  "تجهیزات اداری": ["میز و صندلی اداری", "کولر و تهویه مطبوع", "فایل اداری"],
-  "وسایل نقلیه": ["سواری", "کامیون", "وانت"],
-  "ساختمان و ابنیه": ["ملکی اداری", "ملکی مسکونی", "محوطه‌سازی"],
-  "رایانه و ملزومات فناوری": ["سرور", "لپ‌تاپ", "تجهیزات شبکه"],
-  "ماشین‌آلات و تجهیزات کارگاهی": ["جرثقیل", "ژنراتور برق", "کمپرسور"],
-  "ابزارآلات": ["ابزارهای تراشکاری", "ابزارهای اندازه‌گیری"]
-};
-
-const COST_CENTERS = [
-  "۱۰۱ - واحد مالی و حسابداری",
-  "۱۰۲ - واحد پشتیبانی و تدارکات",
-  "۱۰۳ - واحد مدیریت و اجرایی",
-  "۱۰۴ - کارگاه شماره ۱"
-];
-
-const PROJECTS = [
-  "طرح احداث ساختمان مرکزی",
-  "پروژه بهسازی شبکه داخلی",
-  "طرح تجهیز سالن همایش"
-];
-
-const LOCATIONS = [
-  "ساختمان مرکزی - طبقه اول",
-  "ساختمان مرکزی - طبقه دوم",
-  "انبار شماره ۱ - پشتیبانی"
-];
-
-const ORGANIZATIONS = [
-  "معاونت اداری و مالی",
-  "مدیریت سرمایه انسانی",
-  "اداره پشتیبانی"
-];
+// گروه‌ها، زیرگروه‌ها و مکان‌ها از داده‌های واقعی سرور (useAssets) خوانده می‌شوند
 
 const ASSET_STATUSES = [
   "فعال",
@@ -85,6 +45,8 @@ function Field({ label, children, col }) {
 
 // ─── MAIN COMPONENT ─────────────────────────────────────────────────────────────
 export default function MonthlyDepreciationForm() {
+  const { groups, subgroups, locations } = useAssets();
+
   // پارامترهای اصلی محاسبات
   const [fiscalYear, setFiscalYear] = useState(1405);
   const [selectedMonth, setSelectedMonth] = useState("مرداد");
@@ -512,7 +474,9 @@ export default function MonthlyDepreciationForm() {
                       className="h-8 w-full rounded border border-input bg-background text-xs px-2 text-right"
                     >
                       <option value="">همه گروه‌ها</option>
-                      {ASSET_GROUPS.map((g, i) => <option key={i} value={g}>{g}</option>)}
+                      {groups.map((g, i) => (
+                        <option key={g.id ?? i} value={g.code ?? g.title}>{g.title || g.name}</option>
+                      ))}
                     </select>
                   </Field>
 
@@ -525,8 +489,8 @@ export default function MonthlyDepreciationForm() {
                     >
                       <option value="">همه زیرگروه‌ها</option>
                       {filters.asset_group &&
-                        ASSET_SUBGROUPS[filters.asset_group]?.map((s, i) => (
-                          <option key={i} value={s}>{s}</option>
+                        subgroups.filter(s => s.groupCode === filters.asset_group).map((s, i) => (
+                          <option key={s.id ?? i} value={s.code ?? s.title}>{s.title || s.name}</option>
                         ))
                       }
                     </select>
@@ -539,7 +503,6 @@ export default function MonthlyDepreciationForm() {
                       className="h-8 w-full rounded border border-input bg-background text-xs px-2 text-right"
                     >
                       <option value="">همه واحدها</option>
-                      {ORGANIZATIONS.map((o, i) => <option key={i} value={o}>{o}</option>)}
                     </select>
                   </Field>
 
@@ -550,7 +513,6 @@ export default function MonthlyDepreciationForm() {
                       className="h-8 w-full rounded border border-input bg-background text-xs px-2 text-right"
                     >
                       <option value="">همه مراکز</option>
-                      {COST_CENTERS.map((c, i) => <option key={i} value={c}>{c}</option>)}
                     </select>
                   </Field>
 
@@ -561,7 +523,6 @@ export default function MonthlyDepreciationForm() {
                       className="h-8 w-full rounded border border-input bg-background text-xs px-2 text-right"
                     >
                       <option value="">همه پروژه‌ها</option>
-                      {PROJECTS.map((p, i) => <option key={i} value={p}>{p}</option>)}
                     </select>
                   </Field>
 
@@ -572,7 +533,9 @@ export default function MonthlyDepreciationForm() {
                       className="h-8 w-full rounded border border-input bg-background text-xs px-2 text-right"
                     >
                       <option value="">همه محل‌ها</option>
-                      {LOCATIONS.map((l, i) => <option key={i} value={l}>{l}</option>)}
+                      {locations.map((l, i) => (
+                        <option key={l.id ?? i} value={l.name}>{l.name}</option>
+                      ))}
                     </select>
                   </Field>
 

@@ -130,7 +130,8 @@ export default function FinancialDetailsForm() {
 
       setTimeout(() => {
         setIsSaving(false);
-        setSuccessMsg("مشخصات ذیحسابی و حساب‌های بانکی با موفقیت ثبت و تایید گردید.");
+        // 🌟 این بخش فقط در مرورگر ذخیره می‌شود؛ پس پیام نباید ثبت سروری را ادعا کند.
+        setSuccessMsg("مشخصات در همین مرورگر ذخیره شد. توجه: ذخیره‌سازی این اطلاعات در پایگاه دادهٔ سرور برای این فرم پیاده‌سازی نشده است.");
       }, 300);
     } catch (err) {
       setIsSaving(false);
@@ -143,6 +144,11 @@ export default function FinancialDetailsForm() {
     if (!win) return;
 
     const toPersianDigits = (str) => String(str || "").replace(/[0-9]/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
+    const sanamaStatusLabels = {
+      active: "تایید شده و فعال",
+      pending: "در انتظار تایید حوزه خزانه",
+      inactive: "غیرفعال موقت"
+    };
 
     win.document.write(`<!DOCTYPE html>
 <html dir="rtl" lang="fa">
@@ -219,7 +225,7 @@ export default function FinancialDetailsForm() {
       <div><strong>کد حوزه ذیحسابی در سناما:</strong> ${toPersianDigits(form.sanamaZoneCode)}</div>
       <div><strong>کد اختصاصی ذیحساب در سناما:</strong> ${toPersianDigits(form.sanamaTreasurerCode)}</div>
       <div><strong>نسخه استاندارد سناما:</strong> ${toPersianDigits(form.sanamaVersion)}</div>
-      <div><strong>وضعیت تایید الکترونیکی:</strong> تایید شده و فعال</div>
+      <div><strong>وضعیت تایید الکترونیکی:</strong> ${sanamaStatusLabels[form.sanamaStatus] || "—"}</div>
     </div>
 
     <div class="signatures">

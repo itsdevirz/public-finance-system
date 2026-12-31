@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Save, Plus, Trash2, Printer, Search, X, Copy, Eye, Play, CheckCircle2, Info, Paperclip, Sliders, ShieldCheck, Database, ListFilter, DollarSign, ChevronLeft, FileText, Activity } from "lucide-react";
 import { PageShell } from "@/components/layout/PageShell";
 import api from "@/api";
+import { useAssets } from "@/context/AssetContext";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,62 +29,9 @@ const CALC_PERIODS = ["ماهانه", "فصلی", "سالانه"];
 const CALC_BASES = ["ارزش خرید", "ارزش دفتری", "ارزش جایگزینی"];
 const ROUNDING_OPTIONS = ["بدون گرد کردن", "گرد به ریال", "گرد به هزار", "گرد به میلیون"];
 
-const ASSET_GROUPS = [
-  "تجهیزات اداری",
-  "وسایل نقلیه",
-  "ساختمان و ابنیه",
-  "رایانه و ملزومات فناوری",
-  "ماشین‌آلات و تجهیزات کارگاهی",
-  "ابزارآلات"
-];
-
-const ASSET_SUBGROUPS = {
-  "تجهیزات اداری": ["میز و صندلی اداری", "کولر و تهویه مطبوع", "فایل اداری"],
-  "وسایل نقلیه": ["سواری", "کامیون", "وانت"],
-  "ساختمان و ابنیه": ["ملکی اداری", "ملکی مسکونی", "محوطه‌سازی"],
-  "رایانه و ملزومات فناوری": ["سرور", "لپ‌تاپ", "تجهیزات شبکه"],
-  "ماشین‌آلات و تجهیزات کارگاهی": ["جرثقیل", "ژنراتور برق", "کمپرسور"],
-  "ابزارآلات": ["ابزارهای تراشکاری", "ابزارهای اندازه‌گیری"]
-};
-
-const COST_CENTERS = [
-  "۱۰۱ - واحد مالی و حسابداری",
-  "۱۰۲ - واحد پشتیبانی و تدارکات",
-  "۱۰۳ - واحد مدیریت و اجرایی",
-  "۱۰۴ - کارگاه شماره ۱"
-];
-
-const PROJECTS = [
-  "طرح احداث ساختمان مرکزی",
-  "پروژه بهسازی شبکه داخلی",
-  "طرح تجهیز سالن همایش"
-];
-
-const LOCATIONS = [
-  "ساختمان مرکزی - طبقه اول",
-  "ساختمان مرکزی - طبقه دوم",
-  "انبار شماره ۱ - پشتیبانی"
-];
-
-const ORGANIZATIONS = [
-  "معاونت اداری و مالی",
-  "مدیریت سرمایه انسانی",
-  "اداره پشتیبانی"
-];
+// گروه‌ها، زیرگروه‌ها و مکان‌ها از داده‌های واقعی سرور (useAssets) خوانده می‌شوند
 
 const OWNERSHIP_TYPES = ["ملکی", "استیجاری", "امانی"];
-const COMPANIES = ["شرکت مادر / سازمان اصلی", "شرکت تابعه شماره ۱", "شرکت تابعه شماره ۲"];
-
-const MOEIN_ACCOUNTS = [
-  { code: "611010", name: "هزینه استهلاک تجهیزات اداری" },
-  { code: "611020", name: "هزینه استهلاک وسایل نقلیه" },
-  { code: "611030", name: "هزینه استهلاک ساختمان‌ها" },
-  { code: "611040", name: "هزینه استهلاک تجهیزات رایانه‌ای" },
-  { code: "151010", name: "استهلاک انباشته تجهیزات اداری" },
-  { code: "151020", name: "استهلاک انباشته وسایل نقلیه" },
-  { code: "151030", name: "استهلاک انباشته ساختمان‌ها" },
-  { code: "151040", name: "استهلاک انباشته تجهیزات رایانه‌ای" }
-];
 
 const INITIAL_FORM = {
   setup_code: "",
@@ -101,7 +49,7 @@ const INITIAL_FORM = {
     location: "",
     org_unit: "",
     ownership_type: "ملکی",
-    company: "شرکت مادر / سازمان اصلی",
+    company: "",
   },
 
   calc_method: {
@@ -159,6 +107,7 @@ function Field({ label, required, children, col }) {
 
 // ─── MAIN COMPONENT ─────────────────────────────────────────────────────────────
 export default function DepreciationSetupForm() {
+  const { groups, subgroups, locations } = useAssets();
   const [form, setForm] = useState(INITIAL_FORM);
   const [list, setList] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -225,20 +174,6 @@ export default function DepreciationSetupForm() {
 
   const updateSettings = (field, val) => {
     setForm(prev => ({ ...prev, calc_settings: { ...prev.calc_settings, [field]: val } }));
-  };
-
-  // مدیریت حساب‌های معین هزینه و انباشته
-  const handleSelectMoein = (type, code) => {
-    const matched = MOEIN_ACCOUNTS.find(m => m.code === code);
-    if (matched) {
-      if (type === "expense") {
-        updateAccounting("expense_account_code", matched.code);
-        updateAccounting("expense_account_name", matched.name);
-      } else {
-        updateAccounting("accumulated_depr_account_code", matched.code);
-        updateAccounting("accumulated_depr_account_name", matched.name);
-      }
-    }
   };
 
   // مدیریت فایل‌های پیوست
@@ -754,7 +689,9 @@ export default function DepreciationSetupForm() {
                         className="h-9 w-full rounded border border-input bg-background px-3 py-1 text-xs text-right"
                       >
                         <option value="">همه گروه‌ها</option>
-                        {ASSET_GROUPS.map((g, i) => <option key={i} value={g}>{g}</option>)}
+                        {groups.map((g, i) => (
+                          <option key={g.id ?? i} value={g.code ?? g.title}>{g.title || g.name}</option>
+                        ))}
                       </select>
                     </Field>
 
@@ -767,8 +704,8 @@ export default function DepreciationSetupForm() {
                       >
                         <option value="">همه زیرگروه‌ها</option>
                         {form.scope.asset_group &&
-                          ASSET_SUBGROUPS[form.scope.asset_group]?.map((s, i) => (
-                            <option key={i} value={s}>{s}</option>
+                          subgroups.filter(s => s.groupCode === form.scope.asset_group).map((s, i) => (
+                            <option key={s.id ?? i} value={s.code ?? s.title}>{s.title || s.name}</option>
                           ))
                         }
                       </select>
@@ -782,7 +719,6 @@ export default function DepreciationSetupForm() {
                         className="h-9 w-full rounded border border-input bg-background px-3 py-1 text-xs text-right"
                       >
                         <option value="">همه واحدهای سازمانی</option>
-                        {ORGANIZATIONS.map((o, i) => <option key={i} value={o}>{o}</option>)}
                       </select>
                     </Field>
 
@@ -794,7 +730,6 @@ export default function DepreciationSetupForm() {
                         className="h-9 w-full rounded border border-input bg-background px-3 py-1 text-xs text-right"
                       >
                         <option value="">همه مراکز هزینه</option>
-                        {COST_CENTERS.map((c, i) => <option key={i} value={c}>{c}</option>)}
                       </select>
                     </Field>
 
@@ -806,7 +741,6 @@ export default function DepreciationSetupForm() {
                         className="h-9 w-full rounded border border-input bg-background px-3 py-1 text-xs text-right"
                       >
                         <option value="">همه پروژه‌ها</option>
-                        {PROJECTS.map((p, i) => <option key={i} value={p}>{p}</option>)}
                       </select>
                     </Field>
 
@@ -818,7 +752,9 @@ export default function DepreciationSetupForm() {
                         className="h-9 w-full rounded border border-input bg-background px-3 py-1 text-xs text-right"
                       >
                         <option value="">همه مکان‌ها</option>
-                        {LOCATIONS.map((l, i) => <option key={i} value={l}>{l}</option>)}
+                        {locations.map((l, i) => (
+                          <option key={l.id ?? i} value={l.name}>{l.name}</option>
+                        ))}
                       </select>
                     </Field>
 
@@ -840,7 +776,6 @@ export default function DepreciationSetupForm() {
                         disabled={form.is_finalized}
                         className="h-9 w-full rounded border border-input bg-background px-3 py-1 text-xs text-right"
                       >
-                        {COMPANIES.map((c, i) => <option key={i} value={c}>{c}</option>)}
                       </select>
                     </Field>
                   </div>
@@ -948,22 +883,20 @@ export default function DepreciationSetupForm() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
                     <Field label="حساب هزینه استهلاک (معین)" required col={2}>
                       <div className="flex gap-2">
-                        <select
+                        <Input
                           value={form.accounting.expense_account_code}
-                          onChange={(e) => handleSelectMoein("expense", e.target.value)}
+                          onChange={(e) => updateAccounting("expense_account_code", e.target.value)}
                           disabled={form.is_finalized}
-                          className="h-9 w-1/3 rounded border border-input bg-background text-xs font-mono text-center"
-                        >
-                          <option value="">انتخاب کد</option>
-                          {MOEIN_ACCOUNTS.filter(m => m.code.startsWith("6")).map((m, i) => (
-                            <option key={i} value={m.code}>{m.code}</option>
-                          ))}
-                        </select>
+                          dir="ltr"
+                          className="h-9 w-1/3 text-xs font-mono text-center"
+                          placeholder="کد معین"
+                        />
                         <Input
                           value={form.accounting.expense_account_name}
-                          readOnly
-                          className="h-9 text-xs text-right bg-muted/40 text-muted-foreground w-2/3"
-                          placeholder="نام حساب با انتخاب کد معین تکمیل می‌شود"
+                          onChange={(e) => updateAccounting("expense_account_name", e.target.value)}
+                          disabled={form.is_finalized}
+                          className="h-9 text-xs text-right w-2/3"
+                          placeholder="عنوان حساب هزینه استهلاک"
                         />
                       </div>
                     </Field>
@@ -982,22 +915,20 @@ export default function DepreciationSetupForm() {
 
                     <Field label="حساب استهلاک انباشته (معین)" required col={2}>
                       <div className="flex gap-2">
-                        <select
+                        <Input
                           value={form.accounting.accumulated_depr_account_code}
-                          onChange={(e) => handleSelectMoein("accumulated", e.target.value)}
+                          onChange={(e) => updateAccounting("accumulated_depr_account_code", e.target.value)}
                           disabled={form.is_finalized}
-                          className="h-9 w-1/3 rounded border border-input bg-background text-xs font-mono text-center"
-                        >
-                          <option value="">انتخاب کد</option>
-                          {MOEIN_ACCOUNTS.filter(m => m.code.startsWith("1")).map((m, i) => (
-                            <option key={i} value={m.code}>{m.code}</option>
-                          ))}
-                        </select>
+                          dir="ltr"
+                          className="h-9 w-1/3 text-xs font-mono text-center"
+                          placeholder="کد معین"
+                        />
                         <Input
                           value={form.accounting.accumulated_depr_account_name}
-                          readOnly
-                          className="h-9 text-xs text-right bg-muted/40 text-muted-foreground w-2/3"
-                          placeholder="نام حساب با انتخاب کد معین تکمیل می‌شود"
+                          onChange={(e) => updateAccounting("accumulated_depr_account_name", e.target.value)}
+                          disabled={form.is_finalized}
+                          className="h-9 text-xs text-right w-2/3"
+                          placeholder="عنوان حساب استهلاک انباشته"
                         />
                       </div>
                     </Field>
@@ -1010,7 +941,6 @@ export default function DepreciationSetupForm() {
                         className="h-9 w-full rounded border border-input bg-background px-3 py-1 text-xs text-right"
                       >
                         <option value="">همان مرکز هزینه محدوده اعمال</option>
-                        {COST_CENTERS.map((c, i) => <option key={i} value={c}>{c}</option>)}
                       </select>
                     </Field>
 
@@ -1032,7 +962,6 @@ export default function DepreciationSetupForm() {
                         className="h-9 w-full rounded border border-input bg-background px-3 py-1 text-xs text-right"
                       >
                         <option value="">همان پروژه محدوده اعمال</option>
-                        {PROJECTS.map((p, i) => <option key={i} value={p}>{p}</option>)}
                       </select>
                     </Field>
                   </div>

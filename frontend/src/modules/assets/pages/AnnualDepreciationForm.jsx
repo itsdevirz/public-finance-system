@@ -35,7 +35,7 @@ function formatRial(amount) {
 }
 
 export default function AnnualDepreciationForm() {
-  const { employees } = useAssets();
+  const { employees, groups, subgroups, locations, assets } = useAssets();
 
   // Main settings
   const [fiscalYear, setFiscalYear] = useState(1405);
@@ -76,13 +76,7 @@ export default function AnnualDepreciationForm() {
   const [showVoucherModal, setShowVoucherModal] = useState(false);
   const [fiscalYearsList, setFiscalYearsList] = useState([]);
 
-  // Data Options lists for selects
-  const assetGroups = ["وسایل نقلیه", "رایانه و ملزومات فناوری", "تجهیزات اداری", "ساختمان و ابنیه", "ماشین‌آلات و تجهیزات کارگاهی"];
-  const assetSubGroups = ["سواری", "سرور", "لپ‌تاپ", "میز و صندلی اداری", "ملکی اداری", "کمپرسور"];
-  const costCenters = ["۱۰۱ - واحد مالی و حسابداری", "۱۰۲ - واحد پشتیبانی و تدارکات", "۱۰۳ - واحد مدیریت و اجرایی", "۱۰۴ - کارگاه شماره ۱"];
-  const projects = ["پروژه بهسازی شبکه داخلی", "طرح تجهیز سالن همایش", "طرح احداث ساختمان مرکزی"];
-  const locations = ["ساختمان مرکزی - طبقه اول", "ساختمان مرکزی - طبقه دوم", "انبار شماره ۱ - پشتیبانی"];
-  const orgUnits = ["اداره پشتیبانی", "معاونت اداری و مالی", "مدیریت سرمایه انسانی"];
+  // گزینه‌های گروه، زیرگروه، مکان و دارایی از داده‌های واقعی سرور (useAssets) خوانده می‌شوند
   // مسئولان دارایی (custodians) از پرسنل واقعی سرور گرفته می‌شوند
   const custodians = employees
     .map(e => e.name || [e.firstName, e.lastName].filter(Boolean).join(" "))
@@ -537,7 +531,9 @@ export default function AnnualDepreciationForm() {
                       className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <option value="">همه گروه‌ها</option>
-                      {assetGroups.map(g => <option key={g} value={g}>{g}</option>)}
+                      {groups.map((g, i) => (
+                        <option key={g.id ?? i} value={g.code ?? g.title}>{g.title || g.name}</option>
+                      ))}
                     </select>
                   </Field>
 
@@ -549,7 +545,9 @@ export default function AnnualDepreciationForm() {
                       className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <option value="">همه زیرگروه‌ها</option>
-                      {assetSubGroups.map(s => <option key={s} value={s}>{s}</option>)}
+                      {subgroups.map((s, i) => (
+                        <option key={s.id ?? i} value={s.code ?? s.title}>{s.title || s.name}</option>
+                      ))}
                     </select>
                   </Field>
 
@@ -561,10 +559,9 @@ export default function AnnualDepreciationForm() {
                       className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <option value="">همه دارایی‌ها</option>
-                      <option value="FA-1001">FA-1001 - سواری پژو پارس</option>
-                      <option value="FA-1002">FA-1002 - سرور HP ProLiant</option>
-                      <option value="FA-1003">FA-1003 - میز کنفرانس چوبی</option>
-                      <option value="FA-1004">FA-1004 - سوله انبار مرکزی</option>
+                      {assets.map((a, i) => (
+                        <option key={a.id ?? a.assetCode ?? i} value={a.assetCode}>{a.assetCode} - {a.assetName}</option>
+                      ))}
                     </select>
                   </Field>
 
@@ -576,7 +573,6 @@ export default function AnnualDepreciationForm() {
                       className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <option value="">همه مراکز</option>
-                      {costCenters.map(cc => <option key={cc} value={cc}>{cc}</option>)}
                     </select>
                   </Field>
 
@@ -588,7 +584,6 @@ export default function AnnualDepreciationForm() {
                       className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <option value="">همه پروژه‌ها</option>
-                      {projects.map(p => <option key={p} value={p}>{p}</option>)}
                     </select>
                   </Field>
 
@@ -600,7 +595,9 @@ export default function AnnualDepreciationForm() {
                       className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <option value="">همه محل‌ها</option>
-                      {locations.map(l => <option key={l} value={l}>{l}</option>)}
+                      {locations.map((l, i) => (
+                        <option key={l.id ?? i} value={l.name}>{l.name}</option>
+                      ))}
                     </select>
                   </Field>
 
@@ -612,7 +609,6 @@ export default function AnnualDepreciationForm() {
                       className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <option value="">همه واحدها</option>
-                      {orgUnits.map(o => <option key={o} value={o}>{o}</option>)}
                     </select>
                   </Field>
 

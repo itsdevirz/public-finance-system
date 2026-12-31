@@ -199,7 +199,7 @@ export default function PayrollReports() {
         res.net += Number(r.calc.netSalary || 0);
       }
       if (r.attRec) {
-        res.workedDays += Number(r.attRec.workedDays || 30);
+        res.workedDays += Number(r.attRec.workedDays ?? 0);
         res.overtimeHours += Number(r.attRec.overtimeHours || 0);
         res.absenceDays += Number(r.attRec.absenceDays || 0);
         res.tardinessHours += Number(r.attRec.tardinessHours || 0);
@@ -283,7 +283,7 @@ export default function PayrollReports() {
           loanDeduct: c.loanDeduct || 0,
           totalDeductions: c.totalDeductions || 0,
           netSalary: c.netSalary || 0,
-          workedDays: c.workedDays || 30
+          workedDays: c.workedDays ?? 0
         });
       });
     });
@@ -366,7 +366,7 @@ export default function PayrollReports() {
         return `
         <tr>
           <td class="c">${i + 1}</td><td class="c mono">${r.code}</td><td><b>${r.name}</b></td>
-          <td class="c">${toPersianDigits(r.attRec?.workedDays || 30)} روز</td>
+          <td class="c">${toPersianDigits(r.attRec?.workedDays ?? 0)} روز</td>
           <td class="r mono">${fmt(r.calc?.earnedBaseSalary)}</td>
           <td class="r mono">${fmt((r.calc?.housingAllow || 0) + (r.calc?.groceryAllow || 0) + (r.calc?.childAllow || 0) + (r.calc?.responsibility || 0) + (r.calc?.expertise || 0) + (r.calc?.transportAllow || 0) + (r.calc?.other || 0) + customSum)}</td>
           <td class="r mono">${fmt(r.calc?.overtimePay)}</td>
@@ -586,7 +586,7 @@ export default function PayrollReports() {
           <tr>
             <td class="c">${i + 1}</td><td class="c mono">${toPersianDigits(r.nationalId)}</td>
             <td class="c mono">${toPersianDigits(r.insuranceNo)}${r.insuranceNo !== "—" ? `<br/><span style="font-size: 8px; font-family: sans-serif; color: #666;">(${r.insuranceLabel})</span>` : ""}</td><td><b>${r.name}</b></td>
-            <td class="c">${toPersianDigits(r.attRec?.workedDays || 30)} روز</td>
+            <td class="c">${toPersianDigits(r.attRec?.workedDays ?? 0)} روز</td>
             <td class="r mono">${fmt(daily)}</td>
             <td class="r mono">${fmt(insBase)}</td>
             <td class="r mono">${fmt(r.calc?.insEmployee)}</td>
@@ -660,7 +660,7 @@ export default function PayrollReports() {
         return `
           <tr>
             <td class="c">${i + 1}</td><td><b>${r.name}</b></td><td>${r.jobTitle}</td>
-            <td class="c">${toPersianDigits(r.attRec?.workedDays || 30)} روز</td>
+            <td class="c">${toPersianDigits(r.attRec?.workedDays ?? 0)} روز</td>
             <td class="c mono text-amber"><b>${toPersianDigits(hours)} ساعت</b></td>
             <td class="r mono">${fmt(rate)}</td>
             <td class="r mono b">${fmt(r.calc?.overtimePay)}</td>
@@ -897,7 +897,7 @@ export default function PayrollReports() {
         const customSum = customFields.reduce((sum, f) => sum + Number(r.calc?.[f.key] || 0), 0);
         return [
           i + 1, r.code, r.name,
-          (r.attRec?.workedDays || 30) + " روز",
+          (r.attRec?.workedDays ?? 0) + " روز",
           r.calc?.earnedBaseSalary || 0,
           (r.calc?.housingAllow || 0) + (r.calc?.groceryAllow || 0) + (r.calc?.childAllow || 0) + (r.calc?.responsibility || 0) + (r.calc?.expertise || 0) + (r.calc?.transportAllow || 0) + (r.calc?.other || 0) + customSum,
           r.calc?.overtimePay || 0,
@@ -984,7 +984,7 @@ export default function PayrollReports() {
         const daily = Math.round(base / 30);
         return [
           i + 1, r.name, r.insuranceNo, r.insuranceLabel, r.nationalId,
-          (r.attRec?.workedDays || 30) + " روز",
+          (r.attRec?.workedDays ?? 0) + " روز",
           daily, base,
           r.calc?.insEmployee || 0,
           r.calc?.insEmployer || 0,
@@ -1007,7 +1007,7 @@ export default function PayrollReports() {
         const hours = r.attRec?.overtimeHours || 0;
         const base = r.decree?.baseSalary || 0;
         const rate = Math.round(base / 176);
-        return [i + 1, r.name, r.jobTitle, (r.attRec?.workedDays || 30) + " روز", hours + " ساعت", rate, r.calc?.overtimePay || 0];
+        return [i + 1, r.name, r.jobTitle, (r.attRec?.workedDays ?? 0) + " روز", hours + " ساعت", rate, r.calc?.overtimePay || 0];
       });
     } else if (activeReport === "absence") {
       headers = ["ردیف","نام","روزهای غیبت","ساعات تأخیر","کسر غیبت","کسر تأخیر","جمع کسورات انضباطی"];
@@ -1607,7 +1607,7 @@ export default function PayrollReports() {
                         <div className="font-bold">{r.name}</div>
                         <div className="text-[9px] text-slate-400">{r.code}</div>
                       </TableCell>
-                      <TableCell className="text-center font-sans">{toPersianDigits(r.attRec?.workedDays || 30)} روز</TableCell>
+                      <TableCell className="text-center font-sans">{toPersianDigits(r.attRec?.workedDays ?? 0)} روز</TableCell>
                       <TableCell className="text-left">{fmt(r.calc?.earnedBaseSalary)}</TableCell>
                       <TableCell className="text-left">{fmt((r.calc?.housingAllow || 0) + (r.calc?.groceryAllow || 0) + (r.calc?.childAllow || 0) + (r.calc?.responsibility || 0) + (r.calc?.expertise || 0) + (r.calc?.transportAllow || 0) + (r.calc?.other || 0) + customSum)}</TableCell>
                       <TableCell className="text-left text-amber-600">{fmt(r.calc?.overtimePay)}</TableCell>
@@ -1676,7 +1676,7 @@ export default function PayrollReports() {
                         )}
                         <div className="text-[9px] text-slate-400 mt-1">{toPersianDigits(r.nationalId)}</div>
                       </TableCell>
-                      <TableCell className="text-center font-sans">{toPersianDigits(r.attRec?.workedDays || 30)} روز</TableCell>
+                      <TableCell className="text-center font-sans">{toPersianDigits(r.attRec?.workedDays ?? 0)} روز</TableCell>
                       <TableCell className="text-left">{fmt(daily)}</TableCell>
                       <TableCell className="text-left">{fmt(base)}</TableCell>
                       <TableCell className="text-left text-blue-600">{fmt(r.calc?.insEmployee)}</TableCell>
@@ -1784,7 +1784,7 @@ export default function PayrollReports() {
                         <div className="font-bold">{r.name}</div>
                         <div className="text-[9px] text-slate-400">{r.code} · {r.jobTitle}</div>
                       </TableCell>
-                      <TableCell className="text-center font-sans">{toPersianDigits(r.attRec?.workedDays || 30)} روز</TableCell>
+                      <TableCell className="text-center font-sans">{toPersianDigits(r.attRec?.workedDays ?? 0)} روز</TableCell>
                       <TableCell className="text-center text-amber-600 font-bold">{toPersianDigits(hours)} ساعت</TableCell>
                       <TableCell className="text-left">{fmt(rate)}</TableCell>
                       <TableCell className="text-left font-bold text-slate-800 dark:text-slate-100">{fmt(r.calc?.overtimePay)}</TableCell>

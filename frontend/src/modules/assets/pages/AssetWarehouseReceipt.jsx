@@ -41,7 +41,7 @@ const INITIAL_FORM = {
   receiptNo: "",
   receiptDate: "",
   receiptType: "purchase",
-  warehouseId: "WH-001",
+  warehouseId: "",
   supplierName: "",
   invoiceNo: "",
   invoiceDate: "",
@@ -81,7 +81,7 @@ export default function AssetWarehouseReceipt() {
     setForm({
       ...INITIAL_FORM,
       receiptNo: generateAutoNo(),
-      receiptDate: "1404/07/10" // Default Date
+      receiptDate: ""
     });
     setSelectedReceiptId(null);
     setCurrentItem(INITIAL_ITEM);

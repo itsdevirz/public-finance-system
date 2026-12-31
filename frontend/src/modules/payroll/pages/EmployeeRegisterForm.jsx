@@ -1532,7 +1532,7 @@ export default function EmployeeRegisterForm() {
                 <Input
                   value={form.bankName}
                   onChange={(e) => handleChange("bankName", e.target.value)}
-                  placeholder="بانک سپه"
+                  placeholder="نام بانک"
                   className="h-9 text-xs"
                 />
               </div>
