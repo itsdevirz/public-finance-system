@@ -8,70 +8,7 @@ const router = new Hono();
 router.get("/", async (c) => {
   try {
     const db = getDb();
-    let accounts = await db.collection("bank_accounts").find().sort({ createdAt: -1 }).toArray();
-
-    // اگر دیتابیس خالی باشد، ثبت اولیه نمونه‌های بانک مرکزی در پایگاه داده
-    if (accounts.length === 0) {
-      const defaultAccounts = [
-        {
-          bank: "central",
-          bankName: "بانک مرکزی جمهوری اسلامی ایران",
-          branch: "اداره اعتبارات و خزانه‌داری کل کشور",
-          accountNumber: "4001000041670114",
-          moeinAccount: "11001",
-          moeinTitle: "۱۱۰۰۱ — بانک پرداخت هزینه (اعتبارات هزینه‌ای)",
-          sheba: "IR010000000040010000416701",
-          bankCode: "010",
-          branchCode: "1001",
-          currency: "rial",
-          accountHolder: "خزانه‌داری کل کشور - پرداخت هزینه",
-          description: "حساب اعتبارات هزینه‌ای دستگاه بانک مرکزی",
-          status: "active",
-          isCentralBank: true,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        },
-        {
-          bank: "central",
-          bankName: "بانک مرکزی جمهوری اسلامی ایران",
-          branch: "اداره اعتبارات و خزانه‌داری کل کشور",
-          accountNumber: "4002000041670115",
-          moeinAccount: "11002",
-          moeinTitle: "۱۱۰۰۲ — بانک پرداخت سرمایه‌ای (تملک اعتبارات سرمایه‌ای)",
-          sheba: "IR010000000040020000416702",
-          bankCode: "010",
-          branchCode: "1001",
-          currency: "rial",
-          accountHolder: "خزانه‌داری کل کشور - تملک سرمایه‌ای",
-          description: "حساب اعتبارات طرح‌های عمرانی و سرمایه‌ای نزد بانک مرکزی",
-          status: "active",
-          isCentralBank: true,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        },
-        {
-          bank: "melli",
-          bankName: "بانک ملی ایران",
-          branch: "شعبه مرکزی",
-          accountNumber: "0105432100009",
-          moeinAccount: "11003",
-          moeinTitle: "۱۱۰۰۳ — بانک پرداخت اختصاصی",
-          sheba: "IR170170000000105432100009",
-          bankCode: "017",
-          branchCode: "0101",
-          currency: "rial",
-          accountHolder: "اداره کل امور مالی دستگاه",
-          description: "حساب درآمدها و پرداخت‌های اختصاصی",
-          status: "active",
-          isCentralBank: false,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        }
-      ];
-
-      await db.collection("bank_accounts").insertMany(defaultAccounts);
-      accounts = await db.collection("bank_accounts").find().sort({ createdAt: -1 }).toArray();
-    }
+    const accounts = await db.collection("bank_accounts").find().sort({ createdAt: -1 }).toArray();
 
     return c.json({ success: true, data: accounts });
   } catch (error: any) {

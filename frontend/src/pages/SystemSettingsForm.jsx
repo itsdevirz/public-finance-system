@@ -13,7 +13,7 @@ import { validateEgressPermission } from "@/lib/egressValidator";
 
 const INITIAL_SETTINGS = {
   // ۱. تنظیمات عمومی و سیستم
-  activeFiscalYear: "1405",
+  activeFiscalYear: "",
   currencyUnit: "rial", // rial or toman
   recordsPerPage: 15,
   displayPersianDigits: true,
@@ -684,6 +684,8 @@ export default function SystemSettingsForm() {
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
   const [popLineNotice, setPopLineNotice] = useState(null);
+  // 🌟 سال‌های مالی واقعی از سرور بارگذاری می‌شوند (پیش‌تر مقادیر ثابت ۱۴۰۳ تا ۱۴۰۵ نمایش داده می‌شد).
+  const [fiscalYearOptions, setFiscalYearOptions] = useState([]);
 
   const showPopLine = (text, type = "success") => {
     setPopLineNotice({ text, type, id: Date.now() });
@@ -698,6 +700,21 @@ export default function SystemSettingsForm() {
       return () => clearTimeout(timer);
     }
   }, [popLineNotice]);
+
+  // بارگذاری سال‌های مالی واقعی برای انتخاب «سال مالی فعال»
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const res = await api.get("/api/fiscal-years");
+        const list = res?.data?.data || [];
+        if (mounted) setFiscalYearOptions(Array.isArray(list) ? list : []);
+      } catch (_) {
+        if (mounted) setFiscalYearOptions([]);
+      }
+    })();
+    return () => { mounted = false; };
+  }, []);
   const [isSaving, setIsSaving] = useState(false);
   const [tlsTestTargetUrl, setTlsTestTargetUrl] = useState("https://google.com");
   const [tlsTestResult, setTlsTestResult] = useState(null);
@@ -794,38 +811,11 @@ export default function SystemSettingsForm() {
       if (res?.data?.success && Array.isArray(res.data.data)) {
         setActiveSessions(res.data.data);
       } else {
-        const storedUser = localStorage.getItem("user");
-        const parsed = storedUser ? JSON.parse(storedUser) : null;
-        setActiveSessions([
-          {
-            _id: "s-current",
-            username: parsed?.username || "مدیر سیستم",
-            role: parsed?.role || "مدیر ارشد",
-            ip: "127.0.0.1",
-            browserName: "مرورگر جاری (Chrome/Edge)",
-            osName: "Windows 11",
-            lastActivity: new Date().toISOString(),
-            createdAt: new Date().toISOString(),
-            isCurrent: true
-          }
-        ]);
+        // 🌟 پیش‌تر در نبود پاسخ سرور، یک «نشست جاری» ساختگی با IP و مرورگر و سیستم‌عامل جعلی نمایش داده می‌شد.
+        setActiveSessions([]);
       }
     } catch (_) {
-      const storedUser = localStorage.getItem("user");
-      const parsed = storedUser ? JSON.parse(storedUser) : null;
-      setActiveSessions([
-        {
-          _id: "s-current",
-          username: parsed?.username || "مدیر سیستم",
-          role: parsed?.role || "مدیر ارشد",
-          ip: "127.0.0.1",
-          browserName: "مرورگر جاری (Chrome/Edge)",
-          osName: "Windows 11",
-          lastActivity: new Date().toISOString(),
-          createdAt: new Date().toISOString(),
-          isCurrent: true
-        }
-      ]);
+      setActiveSessions([]);
     } finally {
       setLoadingSessions(false);
     }
@@ -1575,9 +1565,13 @@ export default function SystemSettingsForm() {
                         onChange={e => set("activeFiscalYear", e.target.value)}
                         className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm mt-1.5 font-bold font-mono"
                       >
-                        <option value="1405">۱۴۰۵ (سال جاری)</option>
-                        <option value="1404">۱۴۰۴</option>
-                        <option value="1403">۱۴۰۳</option>
+                        {fiscalYearOptions.length > 0 ? (
+                          fiscalYearOptions.map((fy) => (
+                            <option key={fy._id || fy.year} value={String(fy.year)}>سال مالی {fy.year}</option>
+                          ))
+                        ) : (
+                          <option value="">سال مالی تعریف نشده است</option>
+                        )}
                       </select>
                     </div>
 

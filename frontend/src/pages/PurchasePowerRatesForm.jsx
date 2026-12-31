@@ -352,10 +352,7 @@ export default function PurchasePowerRatesForm() {
                       </option>
                     ))}
                     {fiscalYears.length === 0 && (
-                      <>
-                        <option value="1403">سال ۱۴۰۳</option>
-                        <option value="1402">سال ۱۴۰۲</option>
-                      </>
+                      <option value="">سال مالی تعریف نشده است</option>
                     )}
                   </select>
                 </Field>
@@ -455,10 +452,7 @@ export default function PurchasePowerRatesForm() {
                       </option>
                     ))}
                     {fiscalYears.length === 0 && (
-                      <>
-                        <option value="1403">سال ۱۴۰۳</option>
-                        <option value="1402">سال ۱۴۰۲</option>
-                      </>
+                      <option value="">سال مالی تعریف نشده است</option>
                     )}
                   </select>
                 </div>

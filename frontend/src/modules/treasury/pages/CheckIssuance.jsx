@@ -8,8 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { PersianDatePicker } from "@/components/ui/persian-date-picker";
+import api from "@/api";
+import { useFiscalYear } from "@/context/FiscalYearContext";
 
-// ─── داده‌های نمونه ────────────────────────────────────────────────────────
+// ─── فهرست بانک‌های رسمی کشور (مقادیر ثابت و واقعی، نه دادهٔ نمونه) ──────────
 const BANKS = [
   { value: "", label: "انتخاب نمایید" },
   { value: "melli", label: "بانک ملی ایران" },
@@ -21,34 +23,12 @@ const BANKS = [
   { value: "maskan", label: "بانک مسکن" },
 ];
 
-const BRANCHES = {
-  melli:   [{ value: "", label: "انتخاب نمایید" }, { value: "b1", label: "شعبه مرکزی" }, { value: "b2", label: "شعبه آزادی" }],
-  mellat:  [{ value: "", label: "انتخاب نمایید" }, { value: "b1", label: "شعبه مرکزی" }, { value: "b3", label: "شعبه ولیعصر" }],
-  saderat: [{ value: "", label: "انتخاب نمایید" }, { value: "b1", label: "شعبه مرکزی" }, { value: "b4", label: "شعبه انقلاب" }],
-};
-
-const CHECKBOOKS = {
-  melli_b1: [{ value: "", label: "انتخاب نمایید" }, { value: "cb001", label: "دسته‌چک ۱۰۰۱-۱۱۰۰" }, { value: "cb002", label: "دسته‌چک ۲۰۰۱-۲۱۰۰" }],
-  melli_b2: [{ value: "", label: "انتخاب نمایید" }, { value: "cb003", label: "دسته‌چک ۳۰۰۱-۳۱۰۰" }],
-};
-
-const STATUS_OPTIONS = [
-  { value: "new",      label: "جدید" },
-  { value: "issued",   label: "صادر شده" },
-  { value: "cashed",   label: "وصول شده" },
-  { value: "voided",   label: "باطل شده" },
-  { value: "returned", label: "برگشتی" },
-];
-
 const INITIAL_FORM = {
   checkNumber: "",
-  bankBranch:  "",
   bank:        "",
-  checkbook:   "",
   payee:       "",
   issueDate:   "",
   amount:      "",
-  status:      "new",
   dueDate:     "",
   description: "",
   reference:   "",
@@ -106,43 +86,71 @@ function DateInput({ value, onChange, placeholder }) {
 // ─── صفحه اصلی ────────────────────────────────────────────────────────────
 export default function CheckIssuance() {
   const navigate = useNavigate();
+  const { selectedFiscalYear } = useFiscalYear();
   const [form, setForm] = useState(INITIAL_FORM);
-  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState(null); // { type: "success" | "error", text }
 
   function set(field) {
     return (e) => {
       const val = e.target.type === "checkbox" ? e.target.checked : e.target.value;
-      setForm((f) => {
-        const next = { ...f, [field]: val };
-        // ریست شعبه و دسته‌چک وقتی بانک عوض شد
-        if (field === "bank") {
-          next.bankBranch = "";
-          next.checkbook  = "";
-        }
-        // ریست دسته‌چک وقتی شعبه عوض شد
-        if (field === "bankBranch") {
-          next.checkbook = "";
-        }
-        return next;
-      });
-      setSaved(false);
+      setForm((f) => ({ ...f, [field]: val }));
+      setResult(null);
     };
   }
 
-  function handleSave() {
-    setSaved(true);
+  async function handleSave() {
+    // سال مالی واقعی از کانتکست؛ در صورت نبود، سال جاری شمسی به‌عنوان جایگزین معقول
+    let fiscalYear = Number(selectedFiscalYear);
+    if (!fiscalYear) {
+      try {
+        fiscalYear = Number(
+          new Intl.DateTimeFormat("en-US-u-ca-persian", { year: "numeric" })
+            .format(new Date())
+            .replace(/\D/g, "")
+        );
+      } catch (_) {
+        fiscalYear = new Date().getFullYear();
+      }
+    }
+    const bankLabel = BANKS.find((b) => b.value === form.bank)?.label || form.bank;
+
+    setSaving(true);
+    setResult(null);
+    try {
+      const res = await api.post("/api/checks/", {
+        amount: Number(form.amount),
+        payee: form.payee,
+        bank_name: bankLabel,
+        issue_date: form.issueDate,
+        due_date: form.dueDate,
+        fiscal_year: fiscalYear,
+        description: form.description,
+      });
+      const checkNumber = res.data?.data?.check_number;
+      setResult({
+        type: "success",
+        text: checkNumber
+          ? `چک با شماره ${checkNumber} با موفقیت ثبت شد.`
+          : "چک با موفقیت ثبت شد.",
+      });
+      setForm(INITIAL_FORM);
+    } catch (err) {
+      setResult({
+        type: "error",
+        text: err.response?.data?.message || "خطا در ثبت چک. لطفاً دوباره تلاش کنید.",
+      });
+    } finally {
+      setSaving(false);
+    }
   }
 
   function handleReset() {
     setForm(INITIAL_FORM);
-    setSaved(false);
+    setResult(null);
   }
 
-  const branchOptions   = BRANCHES[form.bank]   ?? [{ value: "", label: "انتخاب نمایید" }];
-  const checkbookKey    = `${form.bank}_${form.bankBranch}`;
-  const checkbookOptions = CHECKBOOKS[checkbookKey] ?? [{ value: "", label: "انتخاب نمایید" }];
-
-  const canSave = form.checkNumber && form.bank && form.bankBranch && form.checkbook &&
+  const canSave = form.checkNumber && form.bank &&
                   form.payee && form.issueDate && form.amount && form.dueDate;
 
   return (
@@ -171,11 +179,11 @@ export default function CheckIssuance() {
           <Button
             size="sm"
             onClick={handleSave}
-            disabled={!canSave}
+            disabled={!canSave || saving}
             className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white"
           >
             <Save className="h-4 w-4" />
-            ذخیره
+            {saving ? "در حال ذخیره..." : "ذخیره"}
           </Button>
         </div>
         <div className="text-right">
@@ -188,7 +196,7 @@ export default function CheckIssuance() {
         <CardContent className="pt-6 px-6 pb-6">
           <div className="grid grid-cols-2 gap-x-8 gap-y-5" dir="rtl">
 
-            {/* ردیف ۱: شماره چک + شعبه بانک */}
+            {/* ردیف ۱: شماره چک + بانک */}
             <Field label="شماره چک" required>
               <Input
                 value={form.checkNumber}
@@ -199,16 +207,6 @@ export default function CheckIssuance() {
               />
             </Field>
 
-            <Field label="شعبه بانک" required>
-              <StyledSelect
-                value={form.bankBranch}
-                onChange={set("bankBranch")}
-                options={branchOptions}
-                disabled={!form.bank}
-              />
-            </Field>
-
-            {/* ردیف ۲: بانک + دسته چک */}
             <Field label="بانک" required>
               <StyledSelect
                 value={form.bank}
@@ -217,16 +215,7 @@ export default function CheckIssuance() {
               />
             </Field>
 
-            <Field label="دسته چک" required>
-              <StyledSelect
-                value={form.checkbook}
-                onChange={set("checkbook")}
-                options={checkbookOptions}
-                disabled={!form.bankBranch}
-              />
-            </Field>
-
-            {/* ردیف ۳: ذینفع + تاریخ صدور */}
+            {/* ردیف ۲: ذینفع + تاریخ صدور */}
             <Field label="ذینفع" required>
               <Input
                 value={form.payee}
@@ -240,7 +229,7 @@ export default function CheckIssuance() {
               <DateInput value={form.issueDate} onChange={set("issueDate")} />
             </Field>
 
-            {/* ردیف ۴: مبلغ + وضعیت */}
+            {/* ردیف ۳: مبلغ + تاریخ سررسید */}
             <Field label="مبلغ" required>
               <div className="relative">
                 <Input
@@ -256,20 +245,9 @@ export default function CheckIssuance() {
               </div>
             </Field>
 
-            <Field label="وضعیت" required>
-              <StyledSelect
-                value={form.status}
-                onChange={set("status")}
-                options={STATUS_OPTIONS}
-              />
+            <Field label="تاریخ سررسید" required>
+              <DateInput value={form.dueDate} onChange={set("dueDate")} />
             </Field>
-
-            {/* ردیف ۵: تاریخ سررسید — تنها در ستون راست */}
-            <div className="col-start-1">
-              <Field label="تاریخ سررسید" required>
-                <DateInput value={form.dueDate} onChange={set("dueDate")} />
-              </Field>
-            </div>
 
             {/* ردیف ۶: شرح / توضیحات — full width */}
             <Field label="شرح / توضیحات" fullWidth>
@@ -321,9 +299,18 @@ export default function CheckIssuance() {
         </div>
       </div>
 
-      {saved && (
-        <div className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 px-4 py-2.5 text-sm font-medium text-emerald-700 dark:text-emerald-400" dir="rtl">
-          ✓ اطلاعات چک با موفقیت ذخیره شد.
+      {result && (
+        <div
+          className={cn(
+            "mt-3 rounded-xl border px-4 py-2.5 text-sm font-medium",
+            result.type === "success"
+              ? "border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400"
+              : "border-rose-300 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400"
+          )}
+          dir="rtl"
+        >
+          {result.type === "success" ? "✓ " : "✕ "}
+          {result.text}
         </div>
       )}
     </PageShell>

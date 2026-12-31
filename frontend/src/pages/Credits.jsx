@@ -14,6 +14,8 @@ import { cn } from "@/lib/utils";
 import api from "@/api";
 import { validateAndLogFileUpload } from "@/lib/fileUploadLogger";
 import AgreementRegistrationForm from "@/modules/credits/AgreementRegistrationForm";
+import { useDepartment } from "@/context/DepartmentContext";
+import { useAuth } from "@/context/AuthContext";
 
 // ─── تابع کمکی تبدیل عدد به حروف فارسی ──────────────────────────────────────────
 function numToPersianWords(num) {
@@ -67,9 +69,14 @@ function fmtNum(n) {
 export default function Credits() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { departments } = useDepartment();
+  const { user } = useAuth();
 
   // ── کنترل بارگذاری سال‌های مالی ──
   const [fiscalYears, setFiscalYears] = useState([]);
+
+  // ── حساب‌های بانکی واقعی (از سرور) ──
+  const [bankAccounts, setBankAccounts] = useState([]);
   
   // ── مدیریت داده‌های اصلی ──
   const [agreements, setAgreements] = useState([]);
@@ -102,11 +109,11 @@ export default function Credits() {
     } catch (e) {}
 
     return {
-      fiscal_year: "1403",
+      fiscal_year: "",
       request_number: "",
       request_date: request_date,
-      requesting_unit: "واحد مالی",
-      requester: "علی محمدی",
+      requesting_unit: "",
+      requester: "",
       title: "",
       description: "",
       request_type: "پرداخت",
@@ -115,7 +122,7 @@ export default function Credits() {
       amount: 0,
       amount_in_words: "",
       project: "",
-      cost_center: "مرکز و عمومی",
+      cost_center: "",
       agreement_id: "",
       allocation_id: "",
 
@@ -137,10 +144,10 @@ export default function Credits() {
         {
           description_item: "",
           code: 1, // Quantity multiplier
-          unit: "دستگاه",
+          unit: "",
           unit_price: 0,
           total_price: 0,
-          cost_center: "اداری و عمومی",
+          cost_center: "",
           project: "",
           description: ""
         }
@@ -177,10 +184,10 @@ export default function Credits() {
         {
           description_item: "",
           code: 1,
-          unit: "عدد",
+          unit: "",
           unit_price: 0,
           total_price: 0,
-          cost_center: "اداری و عمومی",
+          cost_center: "",
           project: "",
           description: ""
         }
@@ -258,7 +265,7 @@ export default function Credits() {
   // ── فرم تفویض / ابلاغ ──
   const [editingDel, setEditingDel] = useState(null);
   const [delForm, setDelForm] = useState({
-    fiscal_year: "", amount: "", from_unit: "مرکز",
+    fiscal_year: "", amount: "", from_unit: "",
     to_unit: "", delegation_date: "", description: "", request_id: ""
   });
 
@@ -291,6 +298,21 @@ export default function Credits() {
   useEffect(() => {
     fetchData();
   }, [pathname]);
+
+  // بارگذاری حساب‌های بانکی واقعی از سرور (بدون داده ساختگی)
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await api.get("/api/bank-accounts");
+        const list = res.data?.data ?? [];
+        if (!cancelled) setBankAccounts(Array.isArray(list) ? list : []);
+      } catch (e) {
+        if (!cancelled) setBankAccounts([]);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   // ── مدیریت ارسال فرم موافقت‌نامه ──
   const handleAgrSubmit = async (e) => {
@@ -535,7 +557,7 @@ export default function Credits() {
         await api.post("/api/credits/delegations", payload);
         setAlertMsg({ type: "success", text: "ابلاغ اعتبار با موفقیت ثبت شد" });
       }
-      setDelForm({ fiscal_year: "", amount: "", from_unit: "مرکز", to_unit: "", delegation_date: "", description: "", request_id: "" });
+      setDelForm({ fiscal_year: "", amount: "", from_unit: "", to_unit: "", delegation_date: "", description: "", request_id: "" });
       setEditingDel(null);
       fetchData();
     } catch (err) {
@@ -810,12 +832,7 @@ export default function Credits() {
                         <SearchableSelect 
                           value={reqForm.requesting_unit} 
                           onChange={val => setReqForm({ ...reqForm, requesting_unit: val })} 
-                          options={[
-                            { value: "واحد مالی", label: "واحد مالی" },
-                            { value: "اداره کل فناوری اطلاعات", label: "اداره کل فناوری اطلاعات" },
-                            { value: "اداره کل عمران و بهسازی", label: "اداره کل عمران و بهسازی" },
-                            { value: "معاونت پشتیبانی و توسعه منابع", label: "معاونت پشتیبانی و توسعه منابع" },
-                          ]} 
+                          options={departments.map(d => ({ value: d.name || d.code, label: d.name || d.code }))} 
                           placeholder="انتخاب واحد..." 
                           searchable={true} 
                         />
@@ -828,11 +845,7 @@ export default function Credits() {
                         <SearchableSelect 
                           value={reqForm.requester} 
                           onChange={val => setReqForm({ ...reqForm, requester: val })} 
-                          options={[
-                            { value: "علی محمدی", label: "علی محمدی" },
-                            { value: "رضا علوی", label: "رضا علوی" },
-                            { value: "مریم رضایی", label: "مریم رضایی" },
-                          ]} 
+                          options={user ? [{ value: user.fullName || user.username, label: user.fullName || user.username }] : []} 
                           placeholder="انتخاب درخواست دهنده..." 
                           searchable={true} 
                         />
@@ -986,8 +999,6 @@ export default function Credits() {
                           onChange={val => setReqForm({ ...reqForm, project: val })} 
                           options={[
                             { value: "", label: "انتخاب کنید" },
-                            { value: "پروژه خرید تجهیزات اداری و ملزومات", label: "پروژه خرید تجهیزات اداری و ملزومات" },
-                            { value: "پروژه هوشمندسازی سیستم مالی", label: "پروژه هوشمندسازی سیستم مالی" },
                           ]} 
                           placeholder="انتخاب پروژه..." 
                           searchable={true} 
@@ -1059,10 +1070,10 @@ export default function Credits() {
                         <SearchableSelect 
                           value={reqForm.payment_account} 
                           onChange={val => setReqForm({ ...reqForm, payment_account: val })} 
-                          options={[
-                            { value: "بانک ملت - حساب جاری 12345678", label: "بانک ملت - حساب جاری 12345678" },
-                            { value: "بانک ملی - حساب جاری 87654321", label: "بانک ملی - حساب جاری 87654321" },
-                          ]} 
+                          options={bankAccounts.map(a => {
+                            const label = `${a.bankName || a.bank || ""} - ${a.branch || ""} - ${a.accountNumber || ""}`;
+                            return { value: label, label };
+                          })} 
                           placeholder="انتخاب حساب بانکی..." 
                           searchable={true} 
                         />
@@ -1085,12 +1096,7 @@ export default function Credits() {
                         <SearchableSelect 
                           value={reqForm.destination_bank} 
                           onChange={val => setReqForm({ ...reqForm, destination_bank: val })} 
-                          options={[
-                            { value: "بانک سامان", label: "بانک سامان" },
-                            { value: "بانک ملت", label: "بانک ملت" },
-                            { value: "بانک ملی", label: "بانک ملی" },
-                            { value: "بانک تجارت", label: "بانک تجارت" },
-                          ]} 
+                          options={[]} 
                           placeholder="انتخاب بانک..." 
                           searchable={true} 
                         />
@@ -1307,13 +1313,11 @@ export default function Credits() {
                           </td>
                           <td className="px-2 py-2">
                             <select
-                              value={item.cost_center || "اداری و عمومی"}
+                              value={item.cost_center || ""}
                               onChange={e => handleItemChange(index, "cost_center", e.target.value)}
                               className="h-8 w-full rounded-md border border-input bg-transparent px-2 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                             >
-                              <option value="اداری و عمومی">اداری و عمومی</option>
-                              <option value="پشتیبانی">پشتیبانی</option>
-                              <option value="فناوری اطلاعات">فناوری اطلاعات</option>
+                              <option value="">انتخاب مرکز هزینه</option>
                             </select>
                           </td>
                           <td className="px-2 py-2">
@@ -1470,13 +1474,13 @@ export default function Credits() {
                               <Button variant="ghost" size="icon" className="h-6 w-6 text-amber-600" onClick={() => {
                                 setEditingReq(req._id);
                                 setReqForm({
-                                  fiscal_year: req.fiscal_year ? String(req.fiscal_year) : "1403",
+                                  fiscal_year: req.fiscal_year ? String(req.fiscal_year) : "",
                                   agreement_id: req.agreement_id ? String(req.agreement_id) : "",
                                   allocation_id: req.allocation_id ? String(req.allocation_id) : "",
                                   request_number: req.request_number ?? "",
                                   request_date: req.request_date ?? "",
-                                  requesting_unit: req.requesting_unit ?? "واحد مالی",
-                                  requester: req.requester ?? "علی محمدی",
+                                  requesting_unit: req.requesting_unit ?? "—",
+                                  requester: req.requester ?? "—",
                                   title: req.title ?? "",
                                   description: req.description ?? "",
                                   request_type: req.request_type ?? "پرداخت",
@@ -1485,7 +1489,7 @@ export default function Credits() {
                                   amount: req.amount ?? 0,
                                   amount_in_words: req.amount_in_words ?? "",
                                   project: req.project ?? "",
-                                  cost_center: req.cost_center ?? "مرکز و عمومی",
+                                  cost_center: req.cost_center ?? "",
                                   payment_type: req.payment_type ?? "انتقال بانکی",
                                   payment_due_date: req.payment_due_date ?? "",
                                   payment_account: req.payment_account ?? "",
@@ -1500,10 +1504,10 @@ export default function Credits() {
                                   items: req.items && req.items.length > 0 ? req.items : [{
                                     description_item: "",
                                     code: 1,
-                                    unit: "دستگاه",
+                                    unit: "",
                                     unit_price: 0,
                                     total_price: 0,
-                                    cost_center: "اداری و عمومی",
+                                    cost_center: "",
                                     project: "",
                                     description: ""
                                   }]
@@ -1836,11 +1840,7 @@ export default function Credits() {
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs font-semibold">واحد مقصد (دریافت‌کننده) <span className="text-rose-500">*</span></Label>
-                    <SearchableSelect value={delForm.to_unit} onChange={val => setDelForm({ ...delForm, to_unit: val })} options={[
-                      { value: "معاونت پشتیبانی و توسعه منابع", label: "معاونت پشتیبانی و توسعه منابع" },
-                      { value: "اداره کل فناوری اطلاعات", label: "اداره کل فناوری اطلاعات" },
-                      { value: "اداره کل عمران و بهسازی", label: "اداره کل عمران و بهسازی" },
-                    ]} placeholder="انتخاب واحد..." searchable={true} />
+                    <SearchableSelect value={delForm.to_unit} onChange={val => setDelForm({ ...delForm, to_unit: val })} options={departments.map(d => ({ value: d.name || d.code, label: d.name || d.code }))} placeholder="انتخاب واحد..." searchable={true} />
                   </div>
                 </div>
 
@@ -1866,7 +1866,7 @@ export default function Credits() {
                   {editingDel && (
                     <Button type="button" variant="outline" size="sm" onClick={() => {
                       setEditingDel(null);
-                      setDelForm({ fiscal_year: "", amount: "", from_unit: "مرکز", to_unit: "", delegation_date: "", description: "" });
+                      setDelForm({ fiscal_year: "", amount: "", from_unit: "", to_unit: "", delegation_date: "", description: "" });
                     }}>
                       انصراف
                     </Button>

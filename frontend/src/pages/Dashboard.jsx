@@ -705,7 +705,7 @@ export default function Dashboard() {
         if (dCount > 0) {
           realAlerts.push({ id: 2, type: "info", text: `${dCount.toLocaleString("fa-IR")} سند حسابداری در دیتابیس موجود است`, to: "/document-setup/docs-list" });
         }
-        realAlerts.push({ id: 3, type: "success", text: "تراز کل حساب‌های مالی متوازن می‌باشد", to: "/bookkeeping/operations-balance" });
+        // 🌟 پیش‌تر یک هشدار «تراز کل حساب‌های مالی متوازن می‌باشد» به‌صورت ثابت و بدون هیچ بررسی واقعی نمایش داده می‌شد؛ حذف شد.
 
         setAlerts(realAlerts);
       } catch (e) {
@@ -760,11 +760,11 @@ export default function Dashboard() {
                   <UserCheck className="h-3.5 w-3.5 text-amber-300" />
                   {user?.firstName && user?.lastName
                     ? `${user.firstName} ${user.lastName}`
-                    : (user?.username || "مدیر سیستم")}
+                    : (user?.username || "—")}
                 </span>
                 <span className="flex items-center gap-1.5 bg-emerald-500/20 backdrop-blur-md px-3 py-1 rounded-xl border border-emerald-400/30 text-emerald-200 font-semibold text-xs shadow-sm">
                   <Briefcase className="h-3.5 w-3.5 text-emerald-300" />
-                  سمت: {user?.position || user?.role || "کارشناس حسابداری"}
+                  سمت: {user?.position || user?.role || "—"}
                 </span>
                 {selectedDepartment && (
                   <span className="flex items-center gap-1.5 bg-teal-500/20 backdrop-blur-md px-3 py-1 rounded-xl border border-teal-400/30 text-teal-200 font-semibold text-xs shadow-sm">
@@ -804,8 +804,8 @@ export default function Dashboard() {
                         </option>
                       ))
                     ) : (
-                      <option value="default" className="bg-slate-900 text-white font-semibold">
-                        اداره کل مرکزی (01)
+                      <option value="" className="bg-slate-900 text-white font-semibold">
+                        اداره‌ای تعریف نشده است
                       </option>
                     )}
                   </select>
@@ -837,11 +837,7 @@ export default function Dashboard() {
                         </option>
                       ))
                     ) : (
-                      <>
-                        <option value="1405" className="bg-slate-900 text-white font-semibold">سال مالی ۱۴۰۵</option>
-                        <option value="1404" className="bg-slate-900 text-white font-semibold">سال مالی ۱۴۰۴</option>
-                        <option value="1403" className="bg-slate-900 text-white font-semibold">سال مالی ۱۴۰۳</option>
-                      </>
+                      <option value="" className="bg-slate-900 text-white font-semibold">سال مالی تعریف نشده است</option>
                     )}
                   </select>
                   <ChevronDown className="h-3.5 w-3.5 text-amber-300 pointer-events-none absolute left-0 top-1/2 -translate-y-1/2" />

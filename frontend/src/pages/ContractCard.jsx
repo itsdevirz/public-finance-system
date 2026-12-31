@@ -11,21 +11,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PersianDatePicker, addDaysToJalali, diffDaysJalali } from "@/components/ui/persian-date-picker";
 import { cn } from "@/lib/utils";
 
-const CONTRACT_TYPES = ["پیمانکاری", "خرید خدمات", "خرید کالا", "مشاوره", "سایر"];
-const DEVICES = ["ساختمان اداری مرکزی", "اداره کل راه و شهرسازی", "پروژه احداث جاده", "پروژه بیمارستان", "سایر"];
-const EXECUTIVE_UNITS = ["اداره کل راه و شهرسازی", "معاونت توسعه و مدیریت منابع", "اداره پشتیبانی", "سایر"];
-const LOCATIONS = ["تهران - منطقه 22", "تهران - منطقه 5", "البرز", "اصفهان", "سایر"];
-const CREDIT_SOURCES = ["اعتبارات عمرانی", "اعتبارات جاری", "سایر"];
-const EXPERTS = ["علی محمدی", "رضا احمدی", "مریم حسینی", "سایر"];
-const REGISTRARS = ["مدیر سیستم", "کارشناس امور مالی", "سایر"];
-
 const INITIAL_FORM = {
   card_number: "",
   contract_id: "",
   contract_number: "",
   contract_title: "",
   contractor_name: "",
-  contract_type: "پیمانکاری",
+  contract_type: "",
   contract_subject: "",
   contract_amount: 0,
   duration_days: 0,
@@ -33,15 +25,15 @@ const INITIAL_FORM = {
   end_date: "",
   status: "فعال",
 
-  project_name: "ساختمان اداری مرکزی",
-  executive_unit: "اداره کل راه و شهرسازی",
-  execution_location: "تهران - منطقه 22",
+  project_name: "",
+  executive_unit: "",
+  execution_location: "",
   project_code: "",
-  credit_source: "اعتبارات عمرانی",
+  credit_source: "",
   budget_code: "",
-  contract_expert: "علی محمدی",
+  contract_expert: "",
   registration_date: "",
-  registered_by: "مدیر سیستم",
+  registered_by: "",
   remarks: "",
 
   financial_progress_percent: 0,
@@ -280,22 +272,22 @@ export default function ContractCard() {
       contract_number: card.contract_number || "",
       contract_title: card.contract_title || "",
       contractor_name: card.contractor_name || "",
-      contract_type: card.contract_type || "پیمانکاری",
+      contract_type: card.contract_type || "",
       contract_subject: card.contract_subject || "",
       contract_amount: card.contract_amount || 0,
       duration_days: card.duration_days || 0,
       start_date: card.start_date || "",
       end_date: card.end_date || "",
       status: card.status || "فعال",
-      project_name: card.project_name || "ساختمان اداری مرکزی",
-      executive_unit: card.executive_unit || "اداره کل راه و شهرسازی",
-      execution_location: card.execution_location || "تهران - منطقه 22",
+      project_name: card.project_name || "",
+      executive_unit: card.executive_unit || "",
+      execution_location: card.execution_location || "",
       project_code: card.project_code || "",
-      credit_source: card.credit_source || "اعتبارات عمرانی",
+      credit_source: card.credit_source || "",
       budget_code: card.budget_code || "",
-      contract_expert: card.contract_expert || "علی محمدی",
+      contract_expert: card.contract_expert || "",
       registration_date: card.registration_date || "",
-      registered_by: card.registered_by || "مدیر سیستم",
+      registered_by: card.registered_by || "",
       remarks: card.remarks || "",
       financial_progress_percent: card.financial_progress_percent || 0,
       remaining_amount: card.remaining_amount || 0,
@@ -556,9 +548,6 @@ export default function ContractCard() {
                       {contractTypes.map((t) => (
                         <option key={t._id} value={t.title}>{t.title}</option>
                       ))}
-                      {contractTypes.length === 0 && CONTRACT_TYPES.map((t) => (
-                        <option key={t} value={t}>{t}</option>
-                      ))}
                     </select>
                   </Field>
 
@@ -629,9 +618,7 @@ export default function ContractCard() {
                       onChange={(e) => setForm((prev) => ({ ...prev, project_name: e.target.value }))}
                       className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-right"
                     >
-                      {DEVICES.map((d) => (
-                        <option key={d} value={d}>{d}</option>
-                      ))}
+                      <option value="">انتخاب نمایید</option>
                     </select>
                   </Field>
 
@@ -641,9 +628,7 @@ export default function ContractCard() {
                       onChange={(e) => setForm((prev) => ({ ...prev, executive_unit: e.target.value }))}
                       className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-right"
                     >
-                      {EXECUTIVE_UNITS.map((u) => (
-                        <option key={u} value={u}>{u}</option>
-                      ))}
+                      <option value="">انتخاب نمایید</option>
                     </select>
                   </Field>
 
@@ -653,9 +638,7 @@ export default function ContractCard() {
                       onChange={(e) => setForm((prev) => ({ ...prev, execution_location: e.target.value }))}
                       className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-right"
                     >
-                      {LOCATIONS.map((l) => (
-                        <option key={l} value={l}>{l}</option>
-                      ))}
+                      <option value="">انتخاب نمایید</option>
                     </select>
                   </Field>
 
@@ -675,9 +658,7 @@ export default function ContractCard() {
                       onChange={(e) => setForm((prev) => ({ ...prev, credit_source: e.target.value }))}
                       className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-right"
                     >
-                      {CREDIT_SOURCES.map((s) => (
-                        <option key={s} value={s}>{s}</option>
-                      ))}
+                      <option value="">انتخاب نمایید</option>
                     </select>
                   </Field>
 
@@ -697,9 +678,7 @@ export default function ContractCard() {
                       onChange={(e) => setForm((prev) => ({ ...prev, contract_expert: e.target.value }))}
                       className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-right"
                     >
-                      {EXPERTS.map((ex) => (
-                        <option key={ex} value={ex}>{ex}</option>
-                      ))}
+                      <option value="">انتخاب نمایید</option>
                     </select>
                   </Field>
 
@@ -716,9 +695,7 @@ export default function ContractCard() {
                       onChange={(e) => setForm((prev) => ({ ...prev, registered_by: e.target.value }))}
                       className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-right"
                     >
-                      {REGISTRARS.map((r) => (
-                        <option key={r} value={r}>{r}</option>
-                      ))}
+                      <option value="">انتخاب نمایید</option>
                     </select>
                   </Field>
 

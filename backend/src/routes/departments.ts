@@ -29,24 +29,8 @@ async function getStoredStaticPassword(): Promise<string> {
 export async function ensureDefaultDepartment(): Promise<any> {
   try {
     const db = getDb();
-    const count = await db.collection("departments").countDocuments();
-    if (count === 0) {
-      const defaultDept = {
-        code: "01",
-        name: "اداره کل مرکزی",
-        managerName: "مدیر سیستم",
-        phone: "021-88888888",
-        nationalId: "14000000000",
-        address: "سازمان مرکزی - ساختمان امور مالی و اداری",
-        description: "اداره کل اصلی و پیش‌فرض سامانه",
-        isDefault: true,
-        isActive: true,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      const result = await db.collection("departments").insertOne(defaultDept);
-      return { ...defaultDept, _id: result.insertedId };
-    }
+    // 🌟 هیچ ادارهٔ ساختگی ساخته نمی‌شود؛ پیش‌تر در نبود رکورد، یک «اداره کل مرکزی» جعلی با
+    // نام مدیر، تلفن و شناسهٔ ساختگی در پایگاه داده درج می‌شد. اکنون فقط ادارهٔ واقعیِ موجود بازگردانده می‌شود.
     const def = await db.collection("departments").findOne({ isDefault: true });
     if (def) return def;
     return await db.collection("departments").findOne();
