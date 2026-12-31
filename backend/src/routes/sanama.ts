@@ -73,7 +73,7 @@ router.get("/export-xml", async (c) => {
 
     const userPayload: any = (c as any).get("jwtPayload") || {};
     const userInfo = {
-      username: userPayload.username || "admin",
+      username: userPayload.username || "نامشخص",
       ip: c.req.header("x-forwarded-for") || "127.0.0.1"
     };
 

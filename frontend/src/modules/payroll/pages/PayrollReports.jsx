@@ -50,7 +50,7 @@ export default function PayrollReports() {
   const [treasuryPlatform, setTreasuryPlatform] = useState("W"); // W = וیندوز UTF-8, D = داس Iran-System
   const [treasuryIsArrears, setTreasuryIsArrears] = useState(false); // false = حقوق ماه جاری, true = معوقات M
   const [treasurySerial, setTreasurySerial] = useState("001");
-  const [treasuryExecOrgCode, setTreasuryExecOrgCode] = useState("140567");
+  const [treasuryExecOrgCode, setTreasuryExecOrgCode] = useState("");
 
   // فیلترهای گزارش تجمیعی
   const [cumEmpId, setCumEmpId] = useState("");       // شناسه کارمند انتخاب شده
@@ -723,13 +723,12 @@ export default function PayrollReports() {
       `;
       bodyHtml = reportData.map((r, i) => {
         const used = r.leaves.reduce((s, l) => s + (Number(l.daysCount) || 0), 0);
-        const remaining = Math.max(0, 30 - used); // سقف فرضی ۳۰ روز در سال
         return `
           <tr>
             <td class="c">${i + 1}</td><td><b>${r.name}</b></td><td>${r.jobTitle}</td>
             <td class="c mono text-rose font-bold">${toPersianDigits(used)} روز</td>
-            <td class="c mono">${toPersianDigits(30)} روز</td>
-            <td class="c mono text-emerald font-bold">${toPersianDigits(remaining)} روز</td>
+            <td class="c mono">—</td>
+            <td class="c mono text-emerald font-bold">—</td>
           </tr>
         `;
       }).join("");
@@ -738,7 +737,7 @@ export default function PayrollReports() {
           <td colspan="3">میانگین/جمع کل استفاده شده</td>
           <td class="c mono font-bold text-rose">${toPersianDigits(reportTotals.leaveDays)} روز کل</td>
           <td class="c">—</td>
-          <td class="c mono font-bold text-emerald">${toPersianDigits(reportData.length * 30 - reportTotals.leaveDays)} روز کل</td>
+          <td class="c">—</td>
         </tr>
       `;
     } else if (activeReport === "annual") {
@@ -1024,8 +1023,7 @@ export default function PayrollReports() {
       headers = ["ردیف","نام","سمت شغلی","مرخصی استفاده شده","سقف مجاز سالانه","مانده استحقاقی"];
       rows = reportData.map((r, i) => {
         const used = r.leaves.reduce((s, l) => s + (Number(l.daysCount) || 0), 0);
-        const remaining = Math.max(0, 30 - used);
-        return [i + 1, r.name, r.jobTitle, used + " روز", "30 روز", remaining + " روز"];
+        return [i + 1, r.name, r.jobTitle, used + " روز", "—", "—"];
       });
     } else if (activeReport === "annual") {
       headers = ["ردیف","کد پرسنلی","نام","ماه‌های کارکرد","ناخالص سالانه","مالیات سالانه","خالص سالانه"];
@@ -1869,7 +1867,6 @@ export default function PayrollReports() {
               <TableBody className="text-[10px] font-sans">
                 {reportData.map(r => {
                   const used = r.leaves.reduce((s, l) => s + (Number(l.daysCount) || 0), 0);
-                  const remaining = Math.max(0, 30 - used);
                   return (
                     <TableRow key={r.empId} className="h-8">
                       <TableCell className="text-right font-sans">
@@ -1878,8 +1875,8 @@ export default function PayrollReports() {
                       </TableCell>
                       <TableCell className="text-right">{r.jobTitle}</TableCell>
                       <TableCell className="text-center text-rose-600 font-bold font-mono">{toPersianDigits(used)} روز</TableCell>
-                      <TableCell className="text-center font-mono">{toPersianDigits(30)} روز</TableCell>
-                      <TableCell className="text-center text-emerald-600 font-bold font-mono">{toPersianDigits(remaining)} روز</TableCell>
+                      <TableCell className="text-center font-mono">—</TableCell>
+                      <TableCell className="text-center text-emerald-600 font-bold font-mono">—</TableCell>
                     </TableRow>
                   );
                 })}

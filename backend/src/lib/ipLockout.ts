@@ -162,8 +162,8 @@ export async function unblockIp(ip: string, adminUsername: string, adminUserId?:
     const actionDesc = `رفع مسدودی دستی آدرس IP '${ip}' توسط مدیر سیستم ('${adminUsername}')`;
     await logAuditEvent({
       userId: adminUserId || "ADMIN",
-      username: adminUsername || "admin",
-      userFullName: adminUsername || "مدیر سیستم",
+      username: adminUsername || "نامشخص",
+      userFullName: adminUsername || "نامشخص",
       userRole: "مدیر سیستم",
       action: actionDesc,
       eventType: AFTA_LOG_EVENT_TYPES.ADMIN_FUNCTION_USAGE,

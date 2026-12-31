@@ -262,13 +262,13 @@ app.use("*", async (c, next) => {
   // ۱. لوگ شروع درخواست/تابع برای متدهای تغییر دهنده داده (POST/PUT/DELETE)
   if (shouldLogLifecycle) {
     const payload = (c.get as any)("jwtPayload") || tokenPayload;
-    const username = payload?.username || "admin";
-    const userRole = payload?.role || "مدیر سیستم";
+    const username = payload?.username || "نامشخص";
+    const userRole = payload?.role || "نامشخص";
     const descTopic = getReadablePathDescription(method, path);
     const startAction = `شروع پردازش: ${descTopic}`;
 
     await logAuditEvent({
-      userId: payload?.sub || "admin_01",
+      userId: payload?.sub || "SYSTEM",
       username,
       userRole,
       action: startAction,
@@ -291,13 +291,13 @@ app.use("*", async (c, next) => {
   if (shouldLogLifecycle) {
     const durationMs = Date.now() - startMs;
     const payload = (c.get as any)("jwtPayload") || tokenPayload;
-    const username = payload?.username || "admin";
-    const userRole = payload?.role || "مدیر سیستم";
+    const username = payload?.username || "نامشخص";
+    const userRole = payload?.role || "نامشخص";
     const descTopic = getReadablePathDescription(method, path);
     const endAction = c.res.status < 400 ? `تکمیل موفقیت‌آمیز: ${descTopic}` : `خطا در پردازش: ${descTopic}`;
 
     await logAuditEvent({
-      userId: payload?.sub || "admin_01",
+      userId: payload?.sub || "SYSTEM",
       username,
       userRole,
       action: endAction,
@@ -345,9 +345,9 @@ app.onError(async (err, c) => {
   // ثبت‌نشان بروز شکست در محصول (Audit log of failure events)
   try {
     await logAuditEvent({
-      userId: payload?.sub || "system",
-      username: payload?.username || "system",
-      userRole: payload?.role || "سیستم",
+      userId: payload?.sub || "SYSTEM",
+      username: payload?.username || "نامشخص",
+      userRole: payload?.role || "نامشخص",
       action: `ثبت رویداد بروز شکست/خطای نرم‌افزاری در محصول (الزام FPT_FLS.1.1 افتا): ${c.req.method} ${c.req.path}`,
       eventType: AFTA_LOG_EVENT_TYPES.SYSTEM_CAPABILITY_FAILURE,
       resource: c.req.path,

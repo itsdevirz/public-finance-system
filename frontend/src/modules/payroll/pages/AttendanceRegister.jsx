@@ -64,7 +64,7 @@ export default function AttendanceRegister() {
           employeeId: r.employeeId,
           employeeName: emp ? `${emp.firstName} ${emp.lastName}` : "پرسنل نامشخص",
           employeeCode: emp ? emp.code : "—",
-          workedDays: r.workedDays ?? 30,
+          workedDays: r.workedDays ?? "",
           overtimeHours: r.overtimeHours ?? 0,
           leaveDays: r.leaveDays ?? 0,
           absenceDays: r.absenceDays ?? 0,
@@ -78,38 +78,6 @@ export default function AttendanceRegister() {
       setGridData([]);
     }
   }, [currentMonthRecords, employees, selectedYear, selectedMonth]);
-
-  // Fill grid with defaults for all employees
-  function handleInitDefaults() {
-    if (!employees || employees.length === 0) {
-      setErrorMsg("هیچ کارمندی در سیستم ثبت نشده است. ابتدا کارمندان را ثبت کنید.");
-      return;
-    }
-
-    const defaults = employees.map(emp => {
-      const empId = emp._id || emp.id;
-      // Preserve existing ID if record already exists for this employee in current month
-      const existing = (currentMonthRecords || []).find(r => r.employeeId === empId) ||
-                       gridData.find(g => g.employeeId === empId);
-
-      return {
-        id: existing?.id || existing?._id || null,
-        employeeId: empId,
-        employeeName: `${emp.firstName} ${emp.lastName}`,
-        employeeCode: emp.code,
-        workedDays: existing?.workedDays ?? 30,
-        overtimeHours: existing?.overtimeHours ?? 0,
-        leaveDays: existing?.leaveDays ?? 0,
-        absenceDays: existing?.absenceDays ?? 0,
-        missionDays: existing?.missionDays ?? 0,
-        tardinessHours: existing?.tardinessHours ?? 0
-      };
-    });
-    setGridData(defaults);
-    setErrorMsg("");
-    setSuccessMsg("پیش‌فرض کارکرد ۳۰ روزه برای تمامی کارکنان در جدول لود شد.");
-    setTimeout(() => setSuccessMsg(""), 3000);
-  }
 
   // Handle cell changes inside the grid
   function handleCellChange(empId, field, value) {
@@ -377,16 +345,6 @@ export default function AttendanceRegister() {
                 ))}
               </select>
             </div>
-            
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                onClick={handleInitDefaults}
-                className="bg-amber-600 hover:bg-amber-700 text-white font-bold h-9 text-xs px-4"
-              >
-                تکمیل کارکرد پیش‌فرض پرسنل
-              </Button>
-            </div>
           </div>
         </CardContent>
       </Card>
@@ -468,7 +426,7 @@ export default function AttendanceRegister() {
                 {filteredGrid.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={8} className="py-8 text-center text-xs text-muted-foreground font-semibold">
-                      کارکردی برای این ماه ثبت نشده است. دکمه «تکمیل کارکرد پیش‌فرض پرسنل» را بزنید.
+                      کارکردی برای این ماه ثبت نشده است.
                     </TableCell>
                   </TableRow>
                 ) : filteredGrid.map(row => (

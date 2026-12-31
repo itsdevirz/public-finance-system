@@ -193,8 +193,8 @@ router.post("/:id", async (c) => {
         const errorMsg = `نشست حساب کاربری "${existingUser.username}" فعال می باشد و در طول نشست فعال نمی توان تغییری ایجاد کرد`;
         await logAuditEvent({
           userId: payload.sub,
-          username: payload.username || "admin",
-          userRole: payload.role || "مدیر سیستم",
+          username: payload.username || "نامشخص",
+          userRole: payload.role || "نامشخص",
           action: `Message : ${errorMsg}`,
           eventType: AFTA_LOG_EVENT_TYPES.USER_DATA_VALIDATION_FAILURE,
           resource: "users",

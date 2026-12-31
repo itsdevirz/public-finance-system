@@ -232,45 +232,45 @@ const FORM_SECTIONS = [
 
 const INITIAL_FORM_STATE = {
   // ۱. اطلاعات هویتی
-  executiveOrg: "قوه قضائیه",
+  executiveOrg: "",
   firstName: "",
   lastName: "",
   fatherName: "",
   nationalId: "",
   code: "",
   certificateNo: "",
-  birthPlace: "ایلام",
+  birthPlace: "",
   birthDate: "",
-  gender: "مرد",
+  gender: "",
 
   // ۲. اطلاعات تحصیلی
-  highestDegree: "کارشناسی",
-  fieldOfStudy: "مدیریت بازرگانی",
+  highestDegree: "",
+  fieldOfStudy: "",
 
   // ۳. اطلاعات پست سازمانی
-  postTitle: "متصدی امور دفتری",
-  postRow: "۱۰۴",
+  postTitle: "",
+  postRow: "",
   unit: "",
 
   // ۴. اطلاعات شغلی
-  jobCategory: "اداری و مالی",
-  jobField: "متصدی امور دفتری",
-  jobGrade: "8",
-  jobRank: "پایه",
+  jobCategory: "",
+  jobField: "",
+  jobGrade: "",
+  jobRank: "",
 
   // ۵. سوابق خدمت
-  acceptedServiceYears: 2,
-  acceptedServiceMonths: 8,
+  acceptedServiceYears: 0,
+  acceptedServiceMonths: 0,
   acceptedServiceDays: 0,
-  acceptedExpYears: 2,
-  acceptedExpMonths: 8,
+  acceptedExpYears: 0,
+  acceptedExpMonths: 0,
   acceptedExpDays: 0,
 
   // ۶. محل خدمت
-  serviceProvince: "ایلام",
-  serviceCounty: "چوار",
-  serviceDistrict: "مرکزی",
-  serviceCity: "چوار",
+  serviceProvince: "",
+  serviceCounty: "",
+  serviceDistrict: "",
+  serviceCity: "",
 
   // ۷. وضعیت ایثارگری
   frontMonths: 0,
@@ -280,17 +280,17 @@ const INITIAL_FORM_STATE = {
   captivityDays: 0,
 
   // ۸. نسبت با ایثارگر
-  sacrificeRelation: "ندارد",
+  sacrificeRelation: "",
 
   // ۹. وضعیت تأهل
-  maritalStatus: "مجرد",
+  maritalStatus: "",
   childrenCount: 0,
 
   // ۱۰. اطلاعات مالی و بانکی
-  dailyBaseSalary: 5541850,
-  housingAllowance: 30000000,
-  groceryAllowance: 22000000,
-  bankName: "بانک سپه",
+  dailyBaseSalary: "",
+  housingAllowance: "",
+  groceryAllowance: "",
+  bankName: "",
   accountNo: "",
   cardNumber: "",
   shebaNo: "",
@@ -329,10 +329,10 @@ export default function EmployeeRegisterForm() {
       setForm(f => ({
         ...INITIAL_FORM_STATE,
         ...emp,
-        serviceProvince: emp.serviceProvince || emp.province || "ایلام",
-        serviceCounty: emp.serviceCounty || emp.county || "چوار",
-        serviceDistrict: emp.serviceDistrict || emp.district || "مرکزی",
-        serviceCity: emp.serviceCity || emp.city || "چوار",
+        serviceProvince: emp.serviceProvince || emp.province || "",
+        serviceCounty: emp.serviceCounty || emp.county || "",
+        serviceDistrict: emp.serviceDistrict || emp.district || "",
+        serviceCity: emp.serviceCity || emp.city || "",
       }));
     }
   }, [location.state]);

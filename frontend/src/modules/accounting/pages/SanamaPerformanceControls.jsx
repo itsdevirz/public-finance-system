@@ -140,13 +140,13 @@ const INITIAL_FORM_9_CAPITAL = {
 
 // فرم ۱۰ هزینه‌ای (سرفصل ۹۴۰۰۳ و ۹۱۰۰۳)
 const INITIAL_FORM_10_EXPENSE = [
-  { id: 1, section: "وجوه انتقالی اعتبارات هزینه", initialBalance: 0, nonFinalPrevYears: 0, objectionDeficitPrevYears: 0, investmentsPrevYears: 0, transferredDraftsExpense: 94003, receivedNotifiedBonds: "81010 / 81019 / 81017", consumedTransferred: 0, prepayments: 0, onAccounts: 0, sentToTreasury: 0, objectionTransferred: 92503, deficitTransferred: 93503, yearEndMoeinApproved: "91501 / 97003", yearEndMoeinNotified: "95003" }
+  { id: 1, section: "وجوه انتقالی اعتبارات هزینه", initialBalance: 0, nonFinalPrevYears: 0, objectionDeficitPrevYears: 0, investmentsPrevYears: 0, transferredDraftsExpense: 0, receivedNotifiedBonds: "81010 / 81019 / 81017", consumedTransferred: 0, prepayments: 0, onAccounts: 0, sentToTreasury: 0, objectionTransferred: 0, deficitTransferred: 0, yearEndMoeinApproved: "91501 / 97003", yearEndMoeinNotified: "95003" }
 ];
 
 // فرم ۱۰ تملک (سرفصل ۹۴۰۰۴ و ۹۱۰۰۴ و سرمایه‌گذاری)
 const INITIAL_FORM_10_CAPITAL = [
-  { id: 1, section: "وجوه انتقالی طرح‌های تملک دارایی‌های سرمایه‌ای", initialBalance: 0, nonFinalPrevYears: 0, objectionDeficitPrevYears: 0, investmentsPrevYears: 0, transferredDraftsCapital: 94004, receivedNotifiedBonds: "81010 / 81019 / 81017", consumedTransferred: 0, prepayments: 0, onAccounts: 0, sentToTreasury: 0, objectionTransferred: 92504, deficitTransferred: 93504, yearEndMoeinApproved: "91502 / 97004", yearEndMoeinNotified: "95004" },
-  { id: 2, section: "سرمایه‌گذاری‌های تملک دارایی‌های سرمایه‌ای", initialBalance: 0, transferredFunds: 0, deficitTransferred: 93504, yearEndBalance: 0 }
+  { id: 1, section: "وجوه انتقالی طرح‌های تملک دارایی‌های سرمایه‌ای", initialBalance: 0, nonFinalPrevYears: 0, objectionDeficitPrevYears: 0, investmentsPrevYears: 0, transferredDraftsCapital: 0, receivedNotifiedBonds: "81010 / 81019 / 81017", consumedTransferred: 0, prepayments: 0, onAccounts: 0, sentToTreasury: 0, objectionTransferred: 0, deficitTransferred: 0, yearEndMoeinApproved: "91502 / 97004", yearEndMoeinNotified: "95004" },
+  { id: 2, section: "سرمایه‌گذاری‌های تملک دارایی‌های سرمایه‌ای", initialBalance: 0, transferredFunds: 0, deficitTransferred: 0, yearEndBalance: 0 }
 ];
 
 // فرم ۱۱ هزینه‌ای
@@ -1714,12 +1714,14 @@ export default function SanamaPerformanceControls() {
     } else if (activeFormTab?.startsWith("fin_")) {
       title = "صورت‌های مالی بخش عمومی سناما — " + activeFormTab;
       headers = ["عنوان صورت مالی", "ملاحظات", "وضعیت موازنه"];
+      // تنها وضعیت موازنه ترازنامه به‌صورت واقعی محاسبه شده است؛ سایر صورت‌ها بررسی موازنه واقعی ندارند
+      const balanceStatus = isBalanced ? "تراز و متوازن" : "نیاز به بررسی موازنه";
       rows = [
-        ["صورت وضعیت مالی (ترازنامه)", "تنظیم کامل طبق ضوابط سناما", "متوازن"],
-        ["صورت عملکرد مالی", "درآمدها و هزینه‌های عملیاتی", "تایید شده"],
-        ["صورت تغییرات در وضعیت مالی", "گردش ارزش ویژه", "تایید شده"],
-        ["صورت جریان وجوه نقد", "جریان‌های نقدی ۳ گانه", "تایید شده"],
-        ["صورت مقایسه بودجه و واقعی", "عملکرد بودجه‌ای اعتبارات", "تایید شده"]
+        ["صورت وضعیت مالی (ترازنامه)", "تنظیم کامل طبق ضوابط سناما", balanceStatus],
+        ["صورت عملکرد مالی", "درآمدها و هزینه‌های عملیاتی", "—"],
+        ["صورت تغییرات در وضعیت مالی", "گردش ارزش ویژه", "—"],
+        ["صورت جریان وجوه نقد", "جریان‌های نقدی ۳ گانه", "—"],
+        ["صورت مقایسه بودجه و واقعی", "عملکرد بودجه‌ای اعتبارات", "—"]
       ];
     }
 

@@ -459,7 +459,7 @@ router.get("/sanama-xml", async (c) => {
 
     const userPayload: any = (c as any).get("jwtPayload") || {};
     const userInfo = {
-      username: userPayload.username || "admin",
+      username: userPayload.username || "نامشخص",
       ip: c.req.header("x-forwarded-for") || "127.0.0.1"
     };
 
@@ -647,64 +647,8 @@ router.post("/alerts/:id/delete", async (c) => {
   }
 });
 
-// ─── CUSTOM CONFIGURATIONS CRUD & SEEDING ─────────────────────────────────────
-const SEED_DATA: Record<string, any[]> = {
-  groups: [
-    { id: 1, code: "01", title: "اموال منقول", depreciable: true,  usefulLife: 10, depRate: 10, inactive: false },
-    { id: 2, code: "02", title: "اموال غیرمنقول", depreciable: true,  usefulLife: 40, depRate: 2.5, inactive: false },
-    { id: 3, code: "03", title: "تجهیزات اداری", depreciable: true,  usefulLife: 5,  depRate: 20, inactive: false },
-    { id: 4, code: "04", title: "وسایط نقلیه",   depreciable: true,  usefulLife: 8,  depRate: 12.5, inactive: false },
-    { id: 5, code: "05", title: "اموال مصرفی",   depreciable: false, usefulLife: "", depRate: "",  inactive: false },
-  ],
-  subgroups: [
-    { id: 1, code: "01-01", title: "رایانه و لپ‌تاپ", groupCode: "01", description: "شامل رایانه‌های رومیزی و لپ‌تاپ‌ها", inactive: false },
-    { id: 2, code: "01-02", title: "تجهیزات شبکه", groupCode: "01", description: "سوئیچ، روتر و ملزومات غیرفعال", inactive: false },
-    { id: 3, code: "03-01", title: "میز و صندلی اداری", groupCode: "03", description: "انواع مبلمان اداری و کنفرانس", inactive: false },
-  ],
-  types: [
-    { id: 1, code: "T-01", title: "غیرمصرفی (دارایی ثابت)", nature: "non-consumable", description: "دارای طول عمر مفید بیش از یک سال", inactive: false },
-    { id: 2, code: "T-02", title: "مصرفی", nature: "consumable", description: "اقلام مصرفی اداری", inactive: false },
-    { id: 3, code: "T-03", title: "در حکم مصرفی", nature: "consumable-2", description: "دارای عمر مفید کوتاه یا ارزش ناچیز", inactive: false },
-  ],
-  natures: [
-    { id: 1, code: "N-01", title: "اموال منقول", movable: true, description: "اموال قابل حمل", inactive: false },
-    { id: 2, code: "N-02", title: "اموال غیرمنقول", movable: false, description: "زمین و ساختمان", inactive: false },
-  ],
-  units: [
-    { id: 1, code: "U-01", title: "دستگاه", abbreviation: "دستگاه", inactive: false },
-    { id: 2, code: "U-02", title: "عدد", abbreviation: "عدد", inactive: false },
-    { id: 3, code: "U-03", title: "متر", abbreviation: "متر", inactive: false },
-    { id: 4, code: "U-04", title: "جلد", abbreviation: "جلد", inactive: false },
-  ],
-  locations: [
-    { id: 1, code: "L-01", name: "ساختمان مرکزی - طبقه اول - اتاق ۱۰۱", building: "ساختمان مرکزی", floor: "اول", room: "۱۰۱", inactive: false },
-    { id: 2, code: "L-02", name: "ساختمان مرکزی - طبقه دوم - سالن کنفرانس", building: "ساختمان مرکزی", floor: "دوم", room: "سالن کنفرانس", inactive: false },
-  ],
-  suppliers: [
-    { id: 1, code: "S-01", name: "شرکت رایان سیستم", tel: "021-88888888", manager: "احمدی", active: true },
-    { id: 2, code: "S-02", name: "صنایع چوب نیلپر", tel: "021-77777777", manager: "رضایی", active: true },
-  ],
-  items: [
-    { id: 1, code: "IT-001", name: "کاغذ A4 کپی‌مکس", category: "ملزومات اداری", unit: "عدد", minStock: 10, currentStock: 50, price: 1500000 },
-    { id: 2, code: "IT-002", name: "پوشه مقوایی", category: "ملزومات اداری", unit: "عدد", minStock: 100, currentStock: 450, price: 50000 },
-    { id: 3, code: "IT-003", name: "خودکار کیان آبی", category: "ملزومات اداری", unit: "عدد", minStock: 50, currentStock: 200, price: 30000 },
-  ],
-  requests: [
-    { id: 1, requestCode: "REQ-001", requesterName: "علی احمدی", department: "امور مالی", itemCode: "IT-001", quantity: 5, date: "1403/04/10", status: "pending" },
-    { id: 2, requestCode: "REQ-002", requesterName: "زهرا حسینی", department: "کارگزینی", itemCode: "IT-003", quantity: 10, date: "1403/04/12", status: "approved" },
-  ],
-  transfers: [
-    { id: 1, transferCode: "TR-001", itemCode: "IT-001", fromStoreCode: "WH-001", toStoreCode: "WH-002", quantity: 20, date: "1403/04/15", status: "confirmed" },
-  ],
-  warehouses: [
-    { id: 1, code: "WH-001", name: "انبار مرکزی", location: "ساختمان مرکزی", manager: "حمید رضایی" },
-    { id: 2, code: "WH-002", name: "انبار ملزومات", location: "طبقه همکف", manager: "مریم علوی" }
-  ],
-  employees: [],
-  insurance_settings: [],
-  employee_loans: [],
-  employee_advances: []
-};
+// ─── CUSTOM CONFIGURATIONS CRUD ───────────────────────────────────────────────────
+// داده‌ها فقط از ورود واقعی کاربر می‌آید؛ دیگر هیچ داده‌ی نمونه‌ای به‌صورت خودکار در دیتابیس درج نمی‌شود.
 
 const collections = [
   "groups",
@@ -742,10 +686,6 @@ router.get("/bulk-all", async (c) => {
       collections.map(async (name) => {
         const collName = `inventory_${name}`;
         let list = await db.collection(collName).find().toArray();
-        if (list.length === 0 && SEED_DATA[name]) {
-          await db.collection(collName).insertMany(SEED_DATA[name]);
-          list = await db.collection(collName).find().toArray();
-        }
         result[name] = list;
       })
     );
@@ -763,10 +703,6 @@ collections.forEach((name) => {
     try {
       const db = getDb();
       let list = await db.collection(collName).find().toArray();
-      if (list.length === 0 && SEED_DATA[name]) {
-        await db.collection(collName).insertMany(SEED_DATA[name]);
-        list = await db.collection(collName).find().toArray();
-      }
       return c.json({ success: true, data: list });
     } catch (error: any) {
       return c.json({ success: false, message: error.message }, 500);

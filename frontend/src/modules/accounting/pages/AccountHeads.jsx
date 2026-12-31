@@ -30,33 +30,7 @@ const TYPE_COLORS = {
   سرمایه: "bg-purple-100 text-purple-700",
 };
 
-// داده‌های نمونه (seed) برای اولین بارگذاری
-const SEED_ACCOUNTS = [
-  { code: "1", title: "دارایی‌ها", accountType: "دارایی", level: "گروه", nature: "بدهکار", parentId: null, isActive: true },
-  { code: "11", title: "دارایی جاری", accountType: "دارایی", level: "کل", nature: "بدهکار", parentCode: "1", isActive: true },
-  { code: "111", title: "صندوق", accountType: "دارایی", level: "معین", nature: "بدهکار", parentCode: "11", isActive: true },
-  { code: "112", title: "بانک", accountType: "دارایی", level: "معین", nature: "بدهکار", parentCode: "11", isActive: true },
-  { code: "1121", title: "بانک ملی", accountType: "دارایی", level: "تفصیلی", nature: "بدهکار", parentCode: "112", isActive: true },
-  { code: "1122", title: "بانک ملت", accountType: "دارایی", level: "تفصیلی", nature: "بدهکار", parentCode: "112", isActive: true },
-  { code: "113", title: "تنخواه", accountType: "دارایی", level: "معین", nature: "بدهکار", parentCode: "11", isActive: true },
-  { code: "12", title: "دارایی ثابت", accountType: "دارایی", level: "کل", nature: "بدهکار", parentCode: "1", isActive: true },
-  { code: "121", title: "ساختمان", accountType: "دارایی", level: "معین", nature: "بدهکار", parentCode: "12", isActive: true },
-  { code: "122", title: "خودرو", accountType: "دارایی", level: "معین", nature: "بدهکار", parentCode: "12", isActive: true },
-  { code: "2", title: "بدهی‌ها", accountType: "بدهی", level: "گروه", nature: "بستانکار", parentId: null, isActive: true },
-  { code: "21", title: "حساب‌های پرداختنی", accountType: "بدهی", level: "کل", nature: "بستانکار", parentCode: "2", isActive: true },
-  { code: "22", title: "وام‌ها", accountType: "بدهی", level: "کل", nature: "بستانکار", parentCode: "2", isActive: true },
-  { code: "3", title: "حقوق صاحبان سهام", accountType: "سرمایه", level: "گروه", nature: "بستانکار", parentId: null, isActive: true },
-  { code: "31", title: "سرمایه", accountType: "سرمایه", level: "کل", nature: "بستانکار", parentCode: "3", isActive: true },
-  { code: "32", title: "سود و زیان انباشته", accountType: "سرمایه", level: "کل", nature: "بستانکار", parentCode: "3", isActive: true },
-  { code: "4", title: "درآمدها", accountType: "درآمد", level: "گروه", nature: "بستانکار", parentId: null, isActive: true },
-  { code: "41", title: "فروش کالا", accountType: "درآمد", level: "کل", nature: "بستانکار", parentCode: "4", isActive: true },
-  { code: "42", title: "درآمد خدمات", accountType: "درآمد", level: "کل", nature: "بستانکار", parentCode: "4", isActive: true },
-  { code: "5", title: "هزینه‌ها", accountType: "هزینه", level: "گروه", nature: "بدهکار", parentId: null, isActive: true },
-  { code: "51", title: "حقوق و دستمزد", accountType: "هزینه", level: "کل", nature: "بدهکار", parentCode: "5", isActive: true },
-  { code: "52", title: "اجاره", accountType: "هزینه", level: "کل", nature: "بدهکار", parentCode: "5", isActive: true },
-  { code: "53", title: "برق", accountType: "هزینه", level: "کل", nature: "بدهکار", parentCode: "5", isActive: true },
-  { code: "54", title: "اینترنت", accountType: "هزینه", level: "کل", nature: "بدهکار", parentCode: "5", isActive: true },
-];
+// سرفصل‌ها فقط از دادهٔ واقعی سرور خوانده می‌شوند؛ هیچ فهرست نمونه‌ای جایگزین نمی‌شود.
 
 // ─── ساختن درخت از آرایه صاف ──────────────────────────────────────────────────
 function buildTree(accounts) {
@@ -609,9 +583,9 @@ export default function AccountHeads() {
       setAllAccounts(data);
       setTree(buildTree(data));
     } catch {
-      // fallback به داده‌های نمونه
-      setAllAccounts(SEED_ACCOUNTS);
-      setTree(buildTree(SEED_ACCOUNTS));
+      // در نبود پاسخ سرور، فهرست خالی نمایش داده می‌شود (هیچ سرفصل نمونه‌ای ساخته نمی‌شود).
+      setAllAccounts([]);
+      setTree(buildTree([]));
     } finally {
       setLoading(false);
     }
@@ -621,21 +595,18 @@ export default function AccountHeads() {
 
   // ─── ذخیره (ایجاد / ویرایش) ──────────────────────────────────────────────────
   const handleSave = async (form) => {
-    if (editNode && (editNode._id || editNode.code)) {
-      const id = editNode._id ?? editNode.code;
-      try {
+    try {
+      if (editNode && (editNode._id || editNode.code)) {
+        const id = editNode._id ?? editNode.code;
         await api.post(`/api/account-heads/${id}`, form);
-      } catch {
-        // برای حالت seed/offline آپدیت محلی
-      }
-    } else {
-      try {
+      } else {
         await api.post("/api/account-heads", form);
-      } catch {
-        // برای حالت seed/offline اضافه محلی
       }
+      showToast(editNode ? "سرفصل با موفقیت ویرایش شد" : "سرفصل جدید ایجاد شد");
+    } catch (e) {
+      // ذخیرهٔ ناموفق هرگز «موفق» گزارش نمی‌شود.
+      showToast(e.response?.data?.message ?? "خطا در ذخیره سرفصل", "error");
     }
-    showToast(editNode ? "سرفصل با موفقیت ویرایش شد" : "سرفصل جدید ایجاد شد");
     loadAccounts();
   };
 

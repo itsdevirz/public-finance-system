@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Play, Save, Trash2, Printer, FileSpreadsheet, Eye, Info, CheckCircle2, AlertTriangle, AlertCircle, Lock, Unlock, ChevronDown, ChevronUp, X, HelpCircle, Activity, FileText, Settings, Award } from "lucide-react";
 import { PageShell } from "@/components/layout/PageShell";
 import api from "@/api";
+import { useAssets } from "@/context/AssetContext";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,8 @@ function formatRial(amount) {
 }
 
 export default function AnnualDepreciationForm() {
+  const { employees } = useAssets();
+
   // Main settings
   const [fiscalYear, setFiscalYear] = useState(1405);
   const [calcDate, setCalcDate] = useState("1405/12/29");
@@ -80,7 +83,10 @@ export default function AnnualDepreciationForm() {
   const projects = ["پروژه بهسازی شبکه داخلی", "طرح تجهیز سالن همایش", "طرح احداث ساختمان مرکزی"];
   const locations = ["ساختمان مرکزی - طبقه اول", "ساختمان مرکزی - طبقه دوم", "انبار شماره ۱ - پشتیبانی"];
   const orgUnits = ["اداره پشتیبانی", "معاونت اداری و مالی", "مدیریت سرمایه انسانی"];
-  const custodians = ["امیر رضایی", "حسین علوی", "مریم احمدی", "جعفر عباسی", "مونا رستمی", "علی اکبری"];
+  // مسئولان دارایی (custodians) از پرسنل واقعی سرور گرفته می‌شوند
+  const custodians = employees
+    .map(e => e.name || [e.firstName, e.lastName].filter(Boolean).join(" "))
+    .filter(Boolean);
 
   // Fetch initial configs
   useEffect(() => {
@@ -99,8 +105,6 @@ export default function AnnualDepreciationForm() {
       }
     } catch (e) {
       console.error(e);
-      // Fallback
-      setFiscalYearsList([{ year: 1405, title: "سال مالی ۱۴۰۵" }, { year: 1404, title: "سال مالی ۱۴۰۴" }]);
     }
   };
 

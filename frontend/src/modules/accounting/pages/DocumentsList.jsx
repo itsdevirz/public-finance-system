@@ -217,16 +217,16 @@ function canUserApproveOrReject(user, doc) {
 }
 
 function canUserEditDoc(user, doc) {
-  if (!doc) return false;
+  if (!user || !doc) return false;
   const status = (doc.status || "").trim();
   const currentStep = doc.workflowStep || "REGULATOR";
   const isFinalized = status === "CONFIRMED" || status === "صدور سند قطعی" || status === "FINAL" || currentStep === "FINAL";
 
-  const uStr = user
-    ? `${user.position || ""} ${user.role || ""} ${user.userGroup || ""} ${user.workflowLevel || ""} ${user.username || ""}`.toLowerCase()
-    : "admin";
+  // 🌟 در نبود کاربر احراز هویت‌شده هیچ دسترسی داده نمی‌شود (Fail-Secure)؛
+  // پیش‌تر کاربر ناشناس با نام ساختگی «admin» مدیر فرض می‌شد.
+  const uStr = `${user.position || ""} ${user.role || ""} ${user.userGroup || ""} ${user.workflowLevel || ""} ${user.username || ""}`.toLowerCase();
 
-  const isAdmin = !user || user.isAdmin === true || user.role === "admin" || uStr.includes("admin") || uStr.includes("مدیر سیستم") || uStr.includes("مدیرکل");
+  const isAdmin = user.isAdmin === true || user.role === "admin" || uStr.includes("admin") || uStr.includes("مدیر سیستم") || uStr.includes("مدیرکل");
 
   // اگر سند صدور قطعی شده باشد، فقط و فقط ادمین (مدیر سیستم) حق ویرایش دارد و هیچ نقش دیگری نباید بتواند ویرایش کند
   if (isFinalized) {
@@ -280,7 +280,7 @@ function canUserDeleteDoc(user, doc) {
 }
 
 function canUserViewTreeInOperations(user, doc) {
-  if (!doc) return false;
+  if (!user || !doc) return false;
   const status = (doc.status || "").trim();
   const currentStep = doc.workflowStep || "REGULATOR";
   const isFinalized = status === "CONFIRMED" || status === "صدور سند قطعی" || status === "FINAL" || currentStep === "FINAL";
@@ -289,18 +289,16 @@ function canUserViewTreeInOperations(user, doc) {
   if (!isFinalized) return true;
 
   // بعد از صدور قطعی و نهایی، فقط رئیس دستگاه اجرایی (و مدیر سیستم که فول اکسس است) مجاز به مشاهده درختواره در عملیات می‌باشند
-  const uStr = user
-    ? `${user.position || ""} ${user.role || ""} ${user.userGroup || ""} ${user.workflowLevel || ""} ${user.username || ""}`.toLowerCase()
-    : "admin";
+  const uStr = `${user.position || ""} ${user.role || ""} ${user.userGroup || ""} ${user.workflowLevel || ""} ${user.username || ""}`.toLowerCase();
 
-  const isAdmin = !user || user.isAdmin === true || uStr.includes("admin") || uStr.includes("مدیر سیستم") || uStr.includes("مدیرکل");
+  const isAdmin = user.isAdmin === true || uStr.includes("admin") || uStr.includes("مدیر سیستم") || uStr.includes("مدیرکل");
   const isAgencyHead = uStr.includes("رئیس دستگاه") || uStr.includes("agency_head");
 
   return isAdmin || isAgencyHead;
 }
 
 function isDocumentVisibleToUser(user, doc) {
-  if (!doc) return false;
+  if (!user || !doc) return false;
 
   const status = (doc.status || "").trim();
 
@@ -309,11 +307,9 @@ function isDocumentVisibleToUser(user, doc) {
     return true;
   }
 
-  const uStr = user
-    ? `${user.position || ""} ${user.role || ""} ${user.userGroup || ""} ${user.workflowLevel || ""} ${user.username || ""}`.toLowerCase()
-    : "admin";
+  const uStr = `${user.position || ""} ${user.role || ""} ${user.userGroup || ""} ${user.workflowLevel || ""} ${user.username || ""}`.toLowerCase();
 
-  const isAdmin = !user || user.isAdmin === true || uStr.includes("admin") || uStr.includes("مدیر سیستم") || uStr.includes("مدیرکل");
+  const isAdmin = user.isAdmin === true || uStr.includes("admin") || uStr.includes("مدیر سیستم") || uStr.includes("مدیرکل");
   if (isAdmin) return true;
 
   const currentStep = doc.workflowStep || "REGULATOR";
@@ -1058,7 +1054,7 @@ export default function DocumentsList() {
             {selectedDepartment && (
               <Badge variant="outline" className="text-xs bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/30 gap-1.5 py-1">
                 <Building2 className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
-                <span>سازمان: {selectedDepartment.name} ({selectedDepartment.code})</span>
+                <span>سازمان: {selectedDepartment?.name || "—"} ({selectedDepartment?.code || "—"})</span>
               </Badge>
             )}
           </div>

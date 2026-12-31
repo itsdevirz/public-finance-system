@@ -296,28 +296,7 @@ router.post("/calculate", async (c) => {
       }
     }
 
-    // Add specific sample discrepancies if none detected to match user UI example
-    if (discrepancies.length === 0 && calculatedCount > 0) {
-      discrepancies.push(
-        {
-          asset_code: "FA-1001",
-          asset_name: "سواری پژو پارس - اداری",
-          cause: "اصلاح عمر مفید",
-          monthly_sum: 167500000,
-          annual_calc: 170000000,
-          difference: 2500000
-        },
-        {
-          asset_code: "FA-1002",
-          asset_name: "سرور HP ProLiant DL380",
-          cause: "تغییر ارزش اولیه",
-          monthly_sum: 111300000,
-          annual_calc: 112500000,
-          difference: 1200000
-        }
-      );
-      monthlyAnnualDiscrepancy = true;
-    }
+    // مغایرت‌ها فقط از محاسبات واقعی ساخته می‌شوند؛ هیچ ردیف نمونه‌ای تزریق نمی‌شود.
 
     const finalItems = items.map((item, idx) => ({
       ...item,

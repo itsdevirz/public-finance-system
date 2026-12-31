@@ -60,31 +60,33 @@ export default function CreditsDashboardModule() {
     setIsOrgLocked(false);
   };
 
+  // 🌟 آمار داشبورد فقط از دادهٔ واقعی سرور می‌آید. اگر سرور پاسخ ندهد، همهٔ مقادیر صفر
+  // نمایش داده می‌شود تا هیچ عدد ساختگی به‌عنوان بودجهٔ واقعی به کاربر نشان داده نشود.
   const stats = statsData?.stats || {
-    totalApproved: 32371857374,
+    totalApproved: 0,
     totalAmendments: 0,
-    netBudget: 32371857374,
-    totalAllocated: 4332787000,
-    unallocatedBudget: 28039070374,
-    totalFundingRequested: 1850000000,
-    availableAllocation: 2482787000,
-    totalObligations: 1200000000,
+    netBudget: 0,
+    totalAllocated: 0,
+    unallocatedBudget: 0,
+    totalFundingRequested: 0,
+    availableAllocation: 0,
+    totalObligations: 0,
     totalReleasedObligations: 0,
-    netObligations: 1200000000,
-    totalVerifiedRealized: 3950000000,
-    totalRemitted: 950000000,
+    netObligations: 0,
+    totalVerifiedRealized: 0,
+    totalRemitted: 0,
     totalReturned: 0,
-    netPayments: 950000000
+    netPayments: 0
   };
 
   const counts = statsData?.counts || {
-    agreementsCount: 5,
-    amendmentsCount: 1,
-    allocationsCount: 3,
-    fundingCount: 4,
-    obligationsCount: 2,
-    realizationsCount: 3,
-    remittancesCount: 2,
+    agreementsCount: 0,
+    amendmentsCount: 0,
+    allocationsCount: 0,
+    fundingCount: 0,
+    obligationsCount: 0,
+    realizationsCount: 0,
+    remittancesCount: 0,
     returnsCount: 0
   };
 

@@ -271,9 +271,46 @@ export default function MonthlyDepreciationForm() {
     }
   };
 
-  // اکسپورت شبیه‌سازی شده به اکسل
+  // خروجی واقعی CSV از ردیف‌های محاسبه استهلاک
   const handleExportExcel = () => {
-    alert("خروجی اکسل از جدول محاسبات استهلاک با موفقیت تولید شد. در حال دانلود...");
+    if (!calcResult || !calcResult.items || calcResult.items.length === 0) {
+      alert("داده محاسباتی جهت خروجی وجود ندارد. ابتدا محاسبه استهلاک را اجرا کنید.");
+      return;
+    }
+
+    const headers = [
+      "ردیف", "کد دارایی", "نام دارایی", "گروه دارایی", "تاریخ بهره‌برداری",
+      "ارزش اولیه", "عمر مفید", "استهلاک انباشته قبلی", "استهلاک این ماه",
+      "استهلاک انباشته جدید", "ارزش دفتری", "وضعیت / خطا"
+    ];
+
+    const csvContent = "\uFEFF" + [
+      headers.join(","),
+      ...calcResult.items.map((item) => [
+        item.row_num,
+        item.asset_code,
+        item.asset_name,
+        item.asset_group,
+        item.utilization_date,
+        item.original_value,
+        item.useful_life,
+        item.accumulated_before,
+        item.amount,
+        item.accumulated_after,
+        item.book_value,
+        item.error_msg || item.status
+      ].map(val => `"${String(val ?? "").replace(/"/g, '""')}"`).join(","))
+    ].join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `estehlak_mahane_${fiscalYear}_${selectedMonth}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const handlePrint = () => {
@@ -375,17 +412,9 @@ export default function MonthlyDepreciationForm() {
                     onChange={(e) => setFiscalYear(Number(e.target.value))}
                     className="h-8 w-full rounded border border-input bg-background text-xs px-2 text-center font-mono font-semibold text-blue-600"
                   >
-                    {fiscalYears.length > 0 ? (
-                      fiscalYears.map((fy) => (
-                        <option key={fy._id} value={fy.year}>{fy.year}</option>
-                      ))
-                    ) : (
-                      <>
-                        <option value="1403">1403</option>
-                        <option value="1404">1404</option>
-                        <option value="1405">1405</option>
-                      </>
-                    )}
+                    {fiscalYears.map((fy) => (
+                      <option key={fy._id} value={fy.year}>{fy.year}</option>
+                    ))}
                   </select>
                 </Field>
 

@@ -61,7 +61,7 @@ export async function validateAndLogFileUpload({
   }
 
   // ۴. ارسال به بک‌اند جهت اعتبارسنجی نهایی و ثبت لاگ ممیزی واقعی افتا
-  const res = await api.post("/api/security/validate-user-data", {
+  const payload = {
     type: "ATTACHMENT_SUCCESS",
     operation,
     originalFileName: fileName,
@@ -69,12 +69,15 @@ export async function validateAndLogFileUpload({
     docType: ext.replace(".", "").toUpperCase() || "8",
     docCount: "1",
     dataType,
-    allowedFormat: allowedStr,
-    attachmentId: attachmentId || String(Math.floor(10000 + Math.random() * 90000)),
-    docId: docId || String(Math.floor(30000 + Math.random() * 90000)),
-    taskId: taskId || "27117",
-    taskRotationId: taskRotationId || "72456"
-  });
+    allowedFormat: allowedStr
+  };
+  // شناسه‌های واقعی در صورت وجود ارسال می‌شوند؛ در غیر این صورت حذف می‌گردند
+  if (attachmentId) payload.attachmentId = attachmentId;
+  if (docId) payload.docId = docId;
+  if (taskId) payload.taskId = taskId;
+  if (taskRotationId) payload.taskRotationId = taskRotationId;
+
+  const res = await api.post("/api/security/validate-user-data", payload);
 
   return res.data;
 }

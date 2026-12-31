@@ -117,7 +117,7 @@ export default function RealizationModule() {
     receiptDate: new Date().toLocaleDateString("fa-IR"),
     allocation_id: "", // شناسه تخصیص انتخابی (آیتم مبنا)
     allocationBaseCode: "", // کد مبنای تخصیص صادرشده از مرحله قبل
-    receiptBaseCode: `RCPT-BASE-1404-${Math.floor(100000 + Math.random() * 900000)}`, // کد مبنای صادرشده برای مرحله بعد (تأمین اعتبار)
+    receiptBaseCode: "", // کد مبنای صادرشده برای مرحله بعد (تأمین اعتبار)
     bankAccountCode: "11001",
     treasuryInstrument: "none", // none (نقدی) / treasury_bill (اسناد خزانه) / murabaha_bond (اوراق مرابحه)
     bankName: "بانک اعتبارات هزینه‌ای عمومی",
@@ -227,8 +227,8 @@ export default function RealizationModule() {
     const isSpecial = String(alc.sourceType || alc.source_type || matchedAgr?.source_type || "1") === "2" || alc.sourceType === "special";
     const isCentral = alc.creditType === "notified" || alc.credit_type === "notified" || matchedAgr?.credit_type === "notified";
 
-    const baseAllocCode = alc.allocationBaseCode || alc.base_code || `ALLOC-BASE-${alc.fiscalYear || 1404}-${Date.now()}`;
-    const newRcptBaseCode = `RCPT-BASE-${alc.fiscalYear || 1404}-${Math.floor(100000 + Math.random() * 900000)}`;
+    const baseAllocCode = alc.allocationBaseCode || alc.base_code || "";
+    const newRcptBaseCode = "";
 
     const bankCode = isCap ? "11002" : "11001";
     const srcTitle = isSpecial ? "اختصاصی" : "عمومی";
@@ -420,7 +420,7 @@ export default function RealizationModule() {
       fetchData();
       setHeaderForm(prev => ({
         ...prev,
-        receiptBaseCode: `RCPT-BASE-${prev.fiscalYear}-${Math.floor(100000 + Math.random() * 900000)}`,
+        receiptBaseCode: "",
         referenceNumber: "",
         description: ""
       }));
@@ -591,7 +591,7 @@ export default function RealizationModule() {
         fiscal_year: Number(realizeForm.fiscal_year || 1404),
         claimed_amount: Number(realizeForm.claimed_amount),
         verified_amount: Number(realizeForm.verified_amount),
-        bill_number: realizeForm.bill_number || `BILL-${Date.now().toString().slice(-6)}`
+        bill_number: realizeForm.bill_number || ""
       });
       setAlertMsg({ type: "success", text: "مورد تسجیل/تحقق هزینه با موفقیت ثبت و به تعهد مربوط متصل شد." });
       setRealizeForm({

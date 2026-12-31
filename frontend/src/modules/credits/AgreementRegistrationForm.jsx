@@ -476,9 +476,44 @@ export default function AgreementRegistrationForm({ onComplete }) {
     }
   };
 
-  // خروجی گرفتن فرضی (Export)
+  // خروجی واقعی از فهرست موافقتنامه‌های ثبت‌شده (هیچ پیام موفقیت ساختگی نمایش داده نمی‌شود)
   const handleExport = (format) => {
-    setAlertMsg({ type: "success", text: `خروجی موافقتنامه با فرمت ${format.toUpperCase()} با موفقیت تولید شد.` });
+    try {
+      const rows = (agreements || []).map((a) => ({
+        "شماره موافقتنامه": a.agreement_number || "",
+        "عنوان": a.title || "",
+        "سال مالی": a.fiscal_year || "",
+        "مبلغ کل": a.total_amount ?? "",
+        "وضعیت": a.status || ""
+      }));
+
+      if (rows.length === 0) {
+        setAlertMsg({ type: "error", text: "داده‌ای برای خروجی گرفتن وجود ندارد." });
+        return;
+      }
+
+      if (String(format).toLowerCase() !== "csv") {
+        setAlertMsg({ type: "error", text: `خروجی با فرمت ${String(format).toUpperCase()} پشتیبانی نمی‌شود.` });
+        return;
+      }
+
+      const headers = Object.keys(rows[0]);
+      const csv = [
+        headers.join(","),
+        ...rows.map((r) => headers.map((h) => `"${String(r[h]).replace(/"/g, '""')}"`).join(","))
+      ].join("\n");
+
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `agreements-${Date.now()}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setAlertMsg({ type: "success", text: "فایل خروجی CSV از داده‌های واقعی سامانه تولید و دانلود شد." });
+    } catch (e) {
+      setAlertMsg({ type: "error", text: "خطا در تولید خروجی." });
+    }
   };
 
   // چاپ

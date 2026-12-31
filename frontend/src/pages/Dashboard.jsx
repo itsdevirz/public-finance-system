@@ -769,7 +769,7 @@ export default function Dashboard() {
                 {selectedDepartment && (
                   <span className="flex items-center gap-1.5 bg-teal-500/20 backdrop-blur-md px-3 py-1 rounded-xl border border-teal-400/30 text-teal-200 font-semibold text-xs shadow-sm">
                     <Building2 className="h-3.5 w-3.5 text-teal-300" />
-                    سازمان: {selectedDepartment.name}
+                    سازمان: {selectedDepartment?.name || "—"}
                   </span>
                 )}
               </div>

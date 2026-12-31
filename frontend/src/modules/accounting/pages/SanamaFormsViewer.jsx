@@ -361,6 +361,19 @@ export default function SanamaFormsViewer() {
     const win = window.open("", "_blank");
     if (!win) return;
 
+    // ردیف‌های واقعی برگرفته از وضعیت فرم‌های عملکردی (بدون هیچ رقم ساختگی)
+    const isCapitalCategory =
+      activeCategoryId === "capital_public" || activeCategoryId === "capital_dedicated";
+    const realFormRows = isCapitalCategory ? (formProjCapRows || []) : (form1ProgramRows || []);
+    const realExportRows = realFormRows.map((r, i) => [
+      toPersianDigits(i + 1),
+      isCapitalCategory ? (r.projectTitle || "—") : (r.programTitle || "—"),
+      (isCapitalCategory ? r.projectCode : r.programCode) || "—",
+      formatPersianAmount(r.initialBudget),
+      formatPersianAmount(r.allocatedCredit),
+      formatPersianAmount(r.consumedCredit),
+    ]);
+
     win.document.write(`
       <!DOCTYPE html>
       <html dir="rtl" lang="fa">
@@ -422,14 +435,15 @@ export default function SanamaFormsViewer() {
             </tr>
           </thead>
           <tbody>
+            ${realExportRows.map((cells) => `
             <tr>
-              <td>۱</td>
-              <td>سرفصل‌های عملکردی متصل به تراز ۸ ستونی</td>
-              <td>۹۱..., ۹۲..., ۹۳..., ۹۸..., ۹۹...</td>
-              <td>${formatPersianAmount(1000000000)}</td>
-              <td>${formatPersianAmount(850000000)}</td>
-              <td>${formatPersianAmount(720000000)}</td>
-            </tr>
+              <td>${cells[0]}</td>
+              <td>${cells[1]}</td>
+              <td>${cells[2]}</td>
+              <td>${cells[3]}</td>
+              <td>${cells[4]}</td>
+              <td>${cells[5]}</td>
+            </tr>`).join("")}
           </tbody>
         </table>
         <div class="footer">تولید شده توسط سامانه مالیه عمومی — تاریخ: ${toPersianDigits(new Date().toLocaleDateString("fa-IR"))}</div>

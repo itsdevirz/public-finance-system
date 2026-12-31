@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { PersianDatePicker } from "@/components/ui/persian-date-picker";
 import { useInventory } from "@/context/InventoryContext";
+import { useAssets } from "@/context/AssetContext";
 import { cn } from "@/lib/utils";
 
 const RECEIPT_TYPES = [
@@ -23,13 +24,6 @@ const STATUS_STYLE = {
   draft: { badge: "bg-amber-100 text-amber-700 border-amber-200", icon: Clock },
   confirmed: { badge: "bg-emerald-100 text-emerald-700 border-emerald-200", icon: CheckCircle2 }
 };
-
-const SUPPLIERS = [
-  { value: "فروشگاه اداری آریا", label: "فروشگاه اداری آریا" },
-  { value: "شرکت تجهیزات رایانه‌ای پاسارگاد", label: "شرکت تجهیزات رایانه‌ای پاسارگاد" },
-  { value: "تامین دیجیتال تهران", label: "تامین دیجیتال تهران" },
-  { value: "صنایع چوبی البرز", label: "صنایع چوبی البرز" }
-];
 
 const INITIAL_ITEM = {
   assetCode: "",
@@ -65,6 +59,8 @@ export default function AssetWarehouseReceipt() {
     updateReceipt,
     deleteReceipt
   } = useInventory();
+
+  const { suppliers } = useAssets();
 
   const [form, setForm] = useState(INITIAL_FORM);
   const [selectedReceiptId, setSelectedReceiptId] = useState(null);
@@ -290,7 +286,7 @@ export default function AssetWarehouseReceipt() {
                   <SearchableSelect
                     value={form.supplierName}
                     onChange={(val) => setForm({ ...form, supplierName: val })}
-                    options={SUPPLIERS}
+                    options={suppliers.map(s => ({ value: s.name, label: s.name }))}
                     disabled={form.status === "confirmed"}
                     placeholder="انتخاب تامین‌کننده"
                   />

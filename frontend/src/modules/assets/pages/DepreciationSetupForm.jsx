@@ -138,7 +138,7 @@ const INITIAL_FORM = {
   },
 
   notes: "",
-  creator: "مدیر مالی",
+  creator: "",
   attachments: [],
   audit_logs: [],
   is_finalized: false
@@ -247,7 +247,6 @@ export default function DepreciationSetupForm() {
     const att = {
       row_num: form.attachments.length + 1,
       name: newAttachment.name.trim(),
-      size: `${(Math.random() * 2 + 0.5).toFixed(1)} MB`,
       date: new Date().toLocaleDateString("fa-IR"),
       type: newAttachment.type
     };
@@ -283,19 +282,8 @@ export default function DepreciationSetupForm() {
     }
     
     try {
-      const payload = {
-        ...form,
-        audit_logs: [
-          ...form.audit_logs,
-          {
-            row_num: form.audit_logs.length + 1,
-            user: "مدیر مالی",
-            date: new Date().toLocaleString("fa-IR"),
-            action: selectedId ? "ویرایش تنظیم استهلاک" : "ایجاد تنظیم استهلاک جدید",
-            comment: `تنظیم استهلاک برای گروه: ${form.scope.asset_group || "همه گروه‌ها"}`
-          }
-        ]
-      };
+      // ردیف‌های حسابرسی توسط سرور ثبت می‌شوند و در سمت کلاینت ساخته نمی‌شوند
+      const payload = { ...form };
 
       let res;
       if (selectedId) {
@@ -348,20 +336,8 @@ export default function DepreciationSetupForm() {
     if (!confirm("با نهایی‌سازی، این قانون استهلاک قفل می‌شود و فیلدها غیرقابل ویرایش خواهند شد. آیا ادامه می‌دهید؟")) return;
 
     try {
-      const updated = {
-        ...form,
-        is_finalized: true,
-        audit_logs: [
-          ...form.audit_logs,
-          {
-            row_num: form.audit_logs.length + 1,
-            user: "مدیر مالی",
-            date: new Date().toLocaleString("fa-IR"),
-            action: "ثبت نهایی و قفل قانون استهلاک",
-            comment: "تایید نهایی روش محاسبات استهلاک"
-          }
-        ]
-      };
+      // ردیف‌های حسابرسی توسط سرور ثبت می‌شوند و در سمت کلاینت ساخته نمی‌شوند
+      const updated = { ...form, is_finalized: true };
       const res = await api.post(`/api/depreciation-setups/${selectedId}`, updated);
       if (res.data?.success) {
         alert("سند نهایی شد.");

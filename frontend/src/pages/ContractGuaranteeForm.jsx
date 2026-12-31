@@ -271,8 +271,8 @@ export default function ContractGuaranteeForm() {
       row_num: (form.attachments || []).length + 1,
       name: newAttachment.name,
       type: newAttachment.type,
-      size: newAttachment.size || "1.0 MB",
-      date: form.issue_date || "1403/05/15"
+      size: newAttachment.size || "",
+      date: form.issue_date || ""
     };
     setForm(prev => ({
       ...prev,
@@ -788,7 +788,7 @@ export default function ContractGuaranteeForm() {
                   </div>
                 </div>
 
-                {/* فرم شبیه‌ساز بارگذاری ضمیمه */}
+                {/* فرم بارگذاری ضمیمه */}
                 <div className="space-y-3 p-4 border rounded-lg bg-muted/10 h-fit">
                   <h3 className="text-xs font-bold text-foreground">بارگذاری ضمیمه جدید</h3>
                   <div className="space-y-3">

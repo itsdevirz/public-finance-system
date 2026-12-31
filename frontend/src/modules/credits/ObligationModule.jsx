@@ -182,7 +182,7 @@ export default function ObligationModule() {
         fiscal_year: Number(form.fiscal_year || 1403),
         contract_amount: Number(form.contract_amount || 0),
         amount: commitmentAmt,
-        obligation_number: form.obligation_number || `OBL-${form.fiscal_year || 1403}-${Date.now().toString().slice(-6)}`
+        obligation_number: form.obligation_number || ""
       };
 
       if (editingOb) {

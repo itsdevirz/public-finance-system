@@ -196,7 +196,7 @@ export class SanamaService {
     try {
       await db.collection("audit_logs").insertOne({
         eventType: "SANAMA_XML_GENERATED",
-        username: userInfo.username || "system",
+        username: userInfo.username || "نامشخص",
         ip: userInfo.ip || "127.0.0.1",
         filename,
         mainOrgID: header.mainOrgID,

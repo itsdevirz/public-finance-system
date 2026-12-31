@@ -165,17 +165,8 @@ export default function AssetDashboard() {
     // Sort chronologically
     entries.sort((a, b) => a.year.localeCompare(b.year));
     
-    // Take last 5 years or pad if empty
-    let list = entries.slice(-5);
-    if (list.length === 0) {
-      list = [
-        { year: "۱۴۰۰", val: 0 },
-        { year: "۱۴۰۱", val: 0 },
-        { year: "۱۴۰۲", val: 0 },
-        { year: "۱۴۰۳", val: 0 },
-        { year: "۱۴۰۴", val: 0 }
-      ];
-    }
+    // Take last 5 years (empty list when there is no real data)
+    const list = entries.slice(-5);
 
     const maxVal = Math.max(...list.map(y => y.val), 10);
     return list.map(y => ({
@@ -411,7 +402,7 @@ export default function AssetDashboard() {
                   ) : recentAssets.map((asset, idx) => (
                     <tr key={idx} className="border-b last:border-0 hover:bg-slate-50/50 dark:hover:bg-slate-900/50 transition-colors">
                       <td className="px-4 py-3 font-mono font-bold text-indigo-700 dark:text-indigo-400">
-                        {asset.assetCode || `PL-${asset.id || idx}`}
+                        {asset.assetCode || ""}
                       </td>
                       <td className="px-4 py-3">
                         <p className="font-bold text-slate-900 dark:text-white">{asset.assetName}</p>

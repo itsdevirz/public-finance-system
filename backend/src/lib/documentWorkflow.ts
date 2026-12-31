@@ -111,7 +111,7 @@ export function buildInitialWorkflowFields(opts: { createdBy?: string; departmen
     currentAssigneeRole: role,
     rejectionCount: 0,
     isPermanentlyRejected: false,
-    workflowHistory: [{ action: "CREATE", user: opts.createdBy || "سیستم", date: now, toStep: step }],
+    workflowHistory: [{ action: "CREATE", user: opts.createdBy || "نامشخص", date: now, toStep: step }],
     createdBy: opts.createdBy || undefined,
     createdAt: now,
     updatedAt: now,

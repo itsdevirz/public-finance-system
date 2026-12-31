@@ -83,9 +83,9 @@ export function useDepartment() {
   const ctx = useContext(DepartmentContext);
   if (!ctx) {
     return {
-      departments: [{ _id: "default", code: "01", name: "اداره کل مرکزی", isDefault: true }],
-      selectedDepartmentId: localStorage.getItem("activeDepartmentId") || "default",
-      selectedDepartment: { _id: "default", code: "01", name: "اداره کل مرکزی", isDefault: true },
+      departments: [],
+      selectedDepartmentId: localStorage.getItem("activeDepartmentId") || "",
+      selectedDepartment: null,
       setSelectedDepartmentId: (id) => localStorage.setItem("activeDepartmentId", String(id)),
       refreshDepartments: () => {},
       loading: false,

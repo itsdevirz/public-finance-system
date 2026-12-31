@@ -224,8 +224,7 @@ export default function SanamaExport() {
       // به همین دلیل مقصد صریح تعیین می‌شود تا مشمول ممانعت «خروج بدون هدف» نشود.
       const egressCheck = await validateEgressPermission({
         exportType: "XML",
-        recordCount: validationResult?.stats?.totalReportRows || 1000,
-        fileSizeMB: 5,
+        recordCount: validationResult?.stats?.totalReportRows,
         destination: "سامانه سناما (وزارت امور اقتصادی و دارایی)"
       });
 

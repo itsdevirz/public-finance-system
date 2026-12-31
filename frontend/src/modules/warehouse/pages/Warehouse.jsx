@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { useAssets } from "@/context/AssetContext";
+import { useAuth } from "@/context/AuthContext";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { PersianDatePicker } from "@/components/ui/persian-date-picker";
 import { validateEgressPermission } from "@/lib/egressValidator";
@@ -54,6 +55,8 @@ export default function Warehouse() {
     units,
     addConfig, updateConfig, deleteConfig, refreshAllConfigs
   } = useAssets();
+
+  const { user } = useAuth();
 
   useEffect(() => {
     if (refreshAllConfigs) {
@@ -1349,7 +1352,7 @@ export default function Warehouse() {
     const payload = {
       ...activeAudit,
       status: "completed",
-      closedDate: activeAudit.date || "۱۴۰۳/۰۴/۱۸"
+      closedDate: activeAudit.date || ""
     };
 
     await updateConfig("audits", payload);
@@ -1932,7 +1935,7 @@ export default function Warehouse() {
     normalizedReceipts.forEach(rec => {
       let rTypePersian = rec.type === "purchase" ? "خرید" : rec.type === "return" ? "برگشت" : "انتقال";
       logs.push({
-        id: rec.code + Math.random().toString(),
+        id: rec._id || rec.code,
         date: rec.date || "—",
         type: `رسید انبار (${rTypePersian})`,
         desc: `ورود کالا [${rec.itemName}] به تعداد ${rec.qty} به انبار [${rec.storeName}]`,
@@ -1943,7 +1946,7 @@ export default function Warehouse() {
     normalizedIssues.forEach(iss => {
       let iTypePersian = iss.type === "consumption" ? "مصرف" : iss.type === "delivery" ? "تحویل" : "اسقاط";
       logs.push({
-        id: iss.code + Math.random().toString(),
+        id: iss._id || iss.code,
         date: iss.date || "—",
         type: `حواله انبار (${iTypePersian})`,
         desc: `خروج کالا [${iss.itemName}] به تعداد ${iss.qty} از انبار [${iss.storeName}]`,
@@ -1956,27 +1959,27 @@ export default function Warehouse() {
       const fromStr = storesList.find(s => s.code === tr.fromStoreCode || s.id === tr.fromStoreCode);
       const toStr = storesList.find(s => s.code === tr.toStoreCode || s.id === tr.toStoreCode);
       logs.push({
-        id: tr._id || tr.id || Math.random().toString(),
+        id: tr._id || tr.id || tr.code,
         date: tr.date || "—",
         type: "انتقال بین انبارها",
         desc: `جابجایی کالا [${itm ? itm.name : tr.itemCode}] به تعداد ${tr.quantity} از انبار [${fromStr ? fromStr.name : tr.fromStoreCode}] به انبار [${toStr ? toStr.name : tr.toStoreCode}] - وضعیت: ${tr.status === "confirmed" ? "تایید شده" : "در جریان"}`,
-        operator: "سیستم"
+        operator: user?.username || ""
       });
     });
 
     (auditsList || []).forEach(aud => {
       const str = storesList.find(s => s.code === aud.storeCode || s.id === aud.storeCode);
       logs.push({
-        id: aud._id || aud.id || Math.random().toString(),
+        id: aud._id || aud.id,
         date: aud.closedDate || aud.date || "—",
         type: "انبارگردانی",
         desc: `دوره انبارگردانی [${aud.title}] برای انبار [${str ? str.name : aud.storeCode}] - وضعیت: ${aud.status === "completed" ? "خاتمه یافته" : "فعال"}`,
-        operator: "مدیر سیستم"
+        operator: user?.username || ""
       });
     });
 
     return logs.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-  }, [normalizedReceipts, normalizedIssues, transfers, auditsList, itemsList, storesList]);
+  }, [normalizedReceipts, normalizedIssues, transfers, auditsList, itemsList, storesList, user?.username]);
 
   // Report Specific Data Calculations (Filtering)
   const stockData = useMemo(() => {

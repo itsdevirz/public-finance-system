@@ -105,7 +105,7 @@ router.post("/issue", async (c) => {
       });
     }
 
-    // Add some sample errors to look professional if calculations have issues or setups are missing
+    // خطاها فقط از محاسبات واقعی استخراج می‌شوند (هیچ خطای نمونه‌ای اضافه نمی‌شود).
     if (calcItems.length > 0) {
       calcItems.forEach(item => {
         if (item.status === "خطا در محاسبه") {
@@ -114,12 +114,6 @@ router.post("/issue", async (c) => {
             cause: item.error_msg || "استهلاک محاسبه نشده"
           });
         }
-      });
-    } else if (isCalculatedCheck) {
-      // If calculated but empty
-      errors.push({
-        asset_code: "FA-033",
-        cause: "استهلاک محاسبه نشده"
       });
     }
 

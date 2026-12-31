@@ -179,8 +179,8 @@ export default function AllocationModule() {
     const isCapital = agr.credit_category === "capital";
     const srcType = String(agr.source_type || agr.sourceType || "1");
     const credType = agr.credit_type === "notified" || agr.creditType === "notified" ? "notified" : "approved";
-    const baseC = agr.base_code || agr.program_code || `AGR-BASE-${agr.fiscal_year || 1404}-${Date.now()}`;
-    const newAllocBaseCode = `ALLOC-BASE-${agr.fiscal_year || 1404}-${Math.floor(100000 + Math.random() * 900000)}`;
+    const baseC = agr.base_code || agr.program_code || "";
+    const newAllocBaseCode = "";
 
     setHeaderForm((prev) => ({
       ...prev,
@@ -290,7 +290,7 @@ export default function AllocationModule() {
     const defaultChapters = headerForm.creditCategory === "capital" ? CAPITAL_CHAPTERS : EXPENSE_CHAPTERS;
     setHeaderForm((prev) => ({
       ...prev,
-      allocationBaseCode: `ALLOC-BASE-${prev.fiscalYear}-${Math.floor(100000 + Math.random() * 900000)}`,
+      allocationBaseCode: "",
     }));
     setDetailRows([
       {
@@ -363,7 +363,7 @@ export default function AllocationModule() {
         title: `تخصیص اعتبار ${headerForm.period} سال ${headerForm.fiscalYear} - ${selectedAgreement?.title || ""}`,
         allocation_number: editingAllocId
           ? allocations.find((a) => String(a._id) === String(editingAllocId))?.allocation_number
-          : `ALLOC-${headerForm.fiscalYear}-${Date.now()}`,
+          : "",
         items: detailRows,
         status: "allocated",
       };
@@ -440,7 +440,7 @@ export default function AllocationModule() {
     setEditingAllocId(null);
     setHeaderForm((prev) => ({
       ...prev,
-      allocationBaseCode: `ALLOC-BASE-${prev.fiscalYear}-${Math.floor(100000 + Math.random() * 900000)}`,
+      allocationBaseCode: "",
     }));
     setAlertMsg({ type: "success", text: "اطلاعات تخصیص کپی شد. پس از بررسی می‌توانید آن را به عنوان تخصیص جدید ثبت کنید." });
   };
@@ -1076,7 +1076,7 @@ export default function AllocationModule() {
                   </tr>
                 ) : (
                   filteredAllocations.map((alloc) => {
-                    const displayNum = alloc.allocation_number || alloc.base_code || `ALLOC-${alloc.fiscal_year || 1404}-${alloc._id}`;
+                    const displayNum = alloc.allocation_number || alloc.base_code || "—";
                     return (
                       <tr key={alloc._id} className="hover:bg-muted/20 transition-colors">
                         {/* شماره تخصیص */}

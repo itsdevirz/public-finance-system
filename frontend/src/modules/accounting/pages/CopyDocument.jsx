@@ -114,10 +114,7 @@ export default function CopyDocument() {
     targetPeriod: "اردیبهشت"
   });
 
-  const [globalMappings, setGlobalMappings] = useState([
-    { id: 1, oldCode: "11101", newCode: "11102", type: "حساب معین" },
-    { id: 2, oldCode: "اداری", newCode: "مالی", type: "مرکز هزینه" }
-  ]);
+  const [globalMappings, setGlobalMappings] = useState([]);
   const [newGlobalMap, setNewGlobalMap] = useState({ oldCode: "", newCode: "", type: "حساب معین" });
 
   const [scheduleCopy, setScheduleCopy] = useState({

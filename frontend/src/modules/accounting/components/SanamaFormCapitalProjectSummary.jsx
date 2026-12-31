@@ -14,12 +14,12 @@ import { formatPersianAmount, toPersianDigits, PersianAmountInput } from "../pag
 export const INITIAL_PROJECT_SUMMARY_ROWS = [
   {
     id: "proj_1",
-    projectTitle: "طرح احداث و بهسازی مجتمع اداری مرکزی",
+    projectTitle: "",
     creditOrigin: "استانی",
-    projectCode: "13020150014001", // کد 14 رقمی استانی
+    projectCode: "",
     chapterTitle: "فصل ۱: ساختمان و مستحدثات",
     creditType: "مصوب",
-    notifyingBody: "سازمان مدیریت و برنامه‌ریزی استان",
+    notifyingBody: "",
     initialBudget: 0,
     increase: 0,
     decrease: 0,
@@ -36,12 +36,12 @@ export const INITIAL_PROJECT_SUMMARY_ROWS = [
   },
   {
     id: "proj_2",
-    projectTitle: "طرح تجهیز و توسعه سامانه و زیرساخت‌های فناوری اطلاعات",
+    projectTitle: "",
     creditOrigin: "ملی",
-    projectCode: "130201500120", // کد 12 رقمی ملی
+    projectCode: "",
     chapterTitle: "فصل ۲: ماشین آلات و تجهیزات",
     creditType: "ابلاغی",
-    notifyingBody: "وزارت امور اقتصادی و دارایی",
+    notifyingBody: "",
     initialBudget: 0,
     increase: 0,
     decrease: 0,
@@ -144,7 +144,7 @@ export default function SanamaFormCapitalProjectSummary({
       id: newId,
       projectTitle: "طرح تملک دارایی سرمایه‌ای جدید",
       creditOrigin: "استانی",
-      projectCode: "130201500" + Math.floor(10000 + Math.random() * 90000),
+      projectCode: "",
       chapterTitle: "فصل ۱: ساختمان و مستحدثات",
       creditType: "مصوب",
       notifyingBody: "",

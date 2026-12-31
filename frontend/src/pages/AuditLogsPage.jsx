@@ -897,13 +897,12 @@ export default function AuditLogsPage() {
       else if (resourceLower.includes("/asset")) tableName = "اموال و دارایی‌ها";
       else if (resourceLower.includes("/warehouse")) tableName = "انبار و کالاها";
 
-      // 4. کاربر (نام کاربری واقعی)
-      let username = log.username || log.userFullName || (log.userId && log.userId !== "SYSTEM" ? String(log.userId) : "admin");
-      if (!username || username === "anonymous" || username === "کاربر مهمان") username = "admin";
+      // 4. کاربر (فقط مقدار واقعی ثبت‌شده؛ هیچ نام ساختگی جایگزین نمی‌شود)
+      let username = log.username || log.userFullName || (log.userId && log.userId !== "SYSTEM" ? String(log.userId) : "");
+      if (!username || username === "—") username = "نامشخص";
 
-      // 5. نوع کاربر (نقش واقعی)
-      let userRole = log.userRole || "admin";
-      if (!userRole || userRole === "سیستم" || userRole === "—") userRole = "admin";
+      // 5. نوع کاربر (فقط نقش واقعی ثبت‌شده؛ نبودِ مقدار با «نامشخص» نمایش داده می‌شود)
+      let userRole = (log.userRole && log.userRole !== "—") ? log.userRole : "نامشخص";
 
       // 6 & 7. تاریخ و زمان وقوع (محاسبه واقعی بدون داده فرضی)
       let occurrenceDate = "—";

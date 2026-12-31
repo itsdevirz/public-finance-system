@@ -252,7 +252,7 @@ export default function EmployeeList() {
                     <Badge variant="destructive">قطع همکاری</Badge>;
 
                   const salaryDisplay = row.salary || row.baseSalary || 0;
-                  const empPoints = row.totalPointsSum || ((row.jobPayPoints || 8300) + (row.managementAllowancePoints || 2250) + (row.employeePayPoints || 5900));
+                  const empPoints = row.totalPointsSum || null;
 
                   return (
                     <tr key={row._id || row.id} className="border-b last:border-0 hover:bg-slate-50/50 dark:hover:bg-slate-900/50 transition-colors">
@@ -263,7 +263,7 @@ export default function EmployeeList() {
                       <td className="px-4 py-3 text-slate-600">{row.jobTitle || row.role || "—"}</td>
                       <td className="px-4 py-3 text-xs font-semibold text-blue-700">{typeLabel}</td>
                       <td className="px-4 py-3 font-mono font-bold text-center text-amber-700 dark:text-amber-400 bg-amber-50/50 rounded-lg">
-                        {empPoints.toLocaleString("fa-IR")} <span className="text-[10px] font-normal">امتیاز</span>
+                        {empPoints != null ? <>{empPoints.toLocaleString("fa-IR")} <span className="text-[10px] font-normal">امتیاز</span></> : "—"}
                       </td>
                       <td className="px-4 py-3 font-mono font-bold text-left text-emerald-700 dark:text-emerald-400">
                         {Number(salaryDisplay).toLocaleString("fa-IR")}

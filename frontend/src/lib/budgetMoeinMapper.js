@@ -46,53 +46,27 @@ export const BUDGETARY_MOEIN_LIST = [
 
 /**
  * دریافت مشخصات معین بر اساس کد معین بودجه‌ای
+ * اگر کد در فهرست واقعی معین‌های بودجه‌ای نباشد، هیچ کد/عنوان ساختگی ساخته نمی‌شود.
  */
 export function getMoeinByCode(moeinCode) {
   if (!moeinCode) return null;
   const cleanCode = String(moeinCode).trim();
   const found = BUDGETARY_MOEIN_LIST.find((m) => m.code === cleanCode);
-  if (found) return found;
-
-  // اگر پیدا نشد، بر اساس ۲ تا ۳ رقم اول فصل و ماده حدس می‌زنیم
-  const ch = cleanCode.substring(2, 4) || "01";
-  const art = cleanCode.substring(4, 6) || "05";
-  return {
-    code: cleanCode,
-    chapter: ch,
-    article: art,
-    title: `${cleanCode} — معین بودجه‌ای مرتبط`,
-    chapterTitle: `فصل ${ch}`,
-    articleTitle: `ماده ${art}`
-  };
+  return found || null;
 }
 
 /**
- * محاسبه خودکار کد و عنوان معین بر اساس فصل و ماده و برنامه
+ * محاسبه خودکار کد و عنوان معین بر اساس فصل و ماده.
+ * فقط از نگاشت‌های واقعی همین فهرست استفاده می‌کند؛ در نبود تطابق، null برمی‌گرداند
+ * تا هیچ «کد معین» ساختگی در اسناد و کارت اعتبار ظاهر نشود.
  */
-export function deriveMoeinFromChapterAndArticle(chapterCode, articleCode, programCode = "10") {
-  const chStr = String(chapterCode || "01").padStart(2, "0");
-  const artStr = String(articleCode || "05").padStart(2, "0");
+export function deriveMoeinFromChapterAndArticle(chapterCode, articleCode) {
+  const chStr = String(chapterCode || "").padStart(2, "0");
+  const artStr = String(articleCode || "").padStart(2, "0");
+  if (!chapterCode || !articleCode) return null;
 
   const exactMatch = BUDGETARY_MOEIN_LIST.find((m) => m.chapter === chStr && m.article === artStr);
-  if (exactMatch) return exactMatch;
-
-  // فرمول استاندارد تولید کد معین
-  let prefix = "211";
-  if (chStr === "02") prefix = "212";
-  else if (chStr === "03" || chStr === "07") prefix = "110";
-  else if (chStr === "04") prefix = "214";
-  else if (chStr === "05") prefix = "215";
-  else if (chStr === "06") prefix = "216";
-
-  const generatedCode = `${prefix}0${artStr}`;
-  return {
-    code: generatedCode,
-    chapter: chStr,
-    article: artStr,
-    title: `${generatedCode} — معین مرتبط با فصل ${chStr} و ماده ${artStr}`,
-    chapterTitle: `فصل ${chStr}`,
-    articleTitle: `ماده ${artStr}`
-  };
+  return exactMatch || null;
 }
 
 /**
@@ -100,7 +74,7 @@ export function deriveMoeinFromChapterAndArticle(chapterCode, articleCode, progr
  */
 export function deriveBudgetCodesFromMoein(moeinCode) {
   const item = getMoeinByCode(moeinCode);
-  if (!item) return { chapter_code: "01", article_code: "05" };
+  if (!item) return { chapter_code: "", article_code: "" };
   return {
     chapter_code: item.chapter,
     article_code: item.article,

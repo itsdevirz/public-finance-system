@@ -1141,7 +1141,22 @@ export default function SystemSettingsForm() {
     }
   }
 
-  // ─── ۱. ایجاد نسخه پشتیبان جدید در حافظه ───
+  // کلیدهای داده‌ای که در فایل پشتیبان قرار می‌گیرند (برای محاسبهٔ واقعی حجم و تعداد رکورد)
+  const BACKUP_DATA_KEYS = [
+    "system_settings", "financial_details", "org_name", "tax_tables",
+    "issued_payslips", "payroll_settings", "document_settings",
+    "sanama_org_logo", "system_backups_list"
+  ];
+
+  /** قالب‌بندی حجم واقعی داده بر حسب بایت */
+  function formatBytes(bytes) {
+    const n = Number(bytes) || 0;
+    if (n < 1024) return `${n} بایت`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} کیلوبایت`;
+    return `${(n / (1024 * 1024)).toFixed(2)} مگابایت`;
+  }
+
+  // ─── ۱. ایجاد نسخه پشتیبان جدید (اندازه از دادهٔ واقعی محاسبه می‌شود) ───
   function handleCreateBackup() {
     try {
       const now = new Date();
@@ -1158,14 +1173,28 @@ export default function SystemSettingsForm() {
       const typeName = typeNameMap[newBackupType] || "دستی";
       const filename = `PFS_Backup_${newBackupType}_${settings.activeFiscalYear}_${Date.now().toString().slice(-6)}.json`;
 
+      // 🌟 اندازه و تعداد رکورد از همان داده‌ای محاسبه می‌شود که در فایل پشتیبان قرار می‌گیرد.
+      // پیش‌تر اندازهٔ «۲.۱ مگابایت» و «۱۲۵۰ رکورد» مقدار ثابت و ساختگی بود.
+      const rawParts = BACKUP_DATA_KEYS.map((k) => localStorage.getItem(k)).filter((v) => v !== null && v !== "");
+      const sizeBytes = new Blob([rawParts.join("")]).size;
+      const recordsCount = rawParts.reduce((sum, v) => {
+        try {
+          const parsed = JSON.parse(v);
+          return sum + (Array.isArray(parsed) ? parsed.length : (parsed && typeof parsed === "object" ? Object.keys(parsed).length : 1));
+        } catch {
+          return sum + 1;
+        }
+      }, 0);
+
       const newBackupObj = {
         id: "bk-" + Date.now(),
         filename,
         type: newBackupType,
         typeName,
-        size: "۲.۱ مگابایت",
+        size: formatBytes(sizeBytes),
+        sizeBytes,
         date: `${persianDate} - ${timeStr}`,
-        recordsCount: 1250
+        recordsCount
       };
 
       const updatedList = [newBackupObj, ...backups];
@@ -1183,11 +1212,7 @@ export default function SystemSettingsForm() {
     try {
       setErrorMsg("");
       setSuccessMsg("");
-      const check = await validateEgressPermission({ exportType: "JSON", recordCount: 1000 });
-      if (!check.allowed) {
-        setErrorMsg(`ممانعت از خروجی داده (الزام بند ۹ افتا): ${check.reason}`);
-        return;
-      }
+
       // جمع‌آوری تمام اطلاعات کلیدی سیستم از localStorage
       const backupPayload = {
         metadata: {
@@ -1196,7 +1221,7 @@ export default function SystemSettingsForm() {
           exportDate: new Date().toISOString(),
           persianDate: new Date().toLocaleDateString("fa-IR"),
           fiscalYear: settings.activeFiscalYear,
-          orgName: localStorage.getItem("org_name") || "دستگاه اجرایی",
+          orgName: localStorage.getItem("org_name") || "",
         },
         data: {
           system_settings: localStorage.getItem("system_settings"),
@@ -1210,6 +1235,25 @@ export default function SystemSettingsForm() {
           system_backups_list: localStorage.getItem("system_backups_list"),
         }
       };
+
+      // 🌟 تعداد رکورد واقعیِ همین خروجی به سامانهٔ کنترل خروج داده اعلام می‌شود (نه عدد ساختگی).
+      const realRecordCount = BACKUP_DATA_KEYS
+        .map((k) => localStorage.getItem(k))
+        .filter((v) => v !== null && v !== "")
+        .reduce((sum, v) => {
+          try {
+            const parsed = JSON.parse(v);
+            return sum + (Array.isArray(parsed) ? parsed.length : (parsed && typeof parsed === "object" ? Object.keys(parsed).length : 1));
+          } catch {
+            return sum + 1;
+          }
+        }, 0);
+
+      const check = await validateEgressPermission({ exportType: "JSON", recordCount: realRecordCount });
+      if (!check.allowed) {
+        setErrorMsg(`ممانعت از خروجی داده (الزام بند ۹ افتا): ${check.reason}`);
+        return;
+      }
 
       const jsonString = JSON.stringify(backupPayload, null, 2);
       const blob = new Blob([jsonString], { type: "application/json" });

@@ -14,9 +14,9 @@ export const INITIAL_FORM_13_ROWS = [
   {
     id: "bnd_1",
     creditType: "عمومی",
-    bondTitle: "اسناد خزانه اسلامی (اخزا)",
-    bondSymbol: "اخزا - سال جاری",
-    issueDate: "1404/01/01",
+    bondTitle: "",
+    bondSymbol: "",
+    issueDate: "",
     receivedBonds: 0, // کدهای ۴۱۰۰۳ ، ۸۱۰۱۰ ، ۸۱۰۱۷
     assignedBonds: 0, // کدهای ۹۹۰۰۲ ، ۹۸۰۰۲ ، ۹۲۵۰۲ ، ۹۳۵۰۲
     transferredBonds: 0, // کد ۸۱۰۱۰
@@ -25,9 +25,9 @@ export const INITIAL_FORM_13_ROWS = [
   {
     id: "bnd_2",
     creditType: "عمومی",
-    bondTitle: "اوراق مرابحه و صکوک اسلامی",
-    bondSymbol: "مرابحه - عمومی",
-    issueDate: "1404/02/15",
+    bondTitle: "",
+    bondSymbol: "",
+    issueDate: "",
     receivedBonds: 0, // کدهای ۴۱۰۰۳ ، ۸۱۰۱۰ ، ۸۱۰۱۷
     assignedBonds: 0, // کدهای ۹۹۰۰۲ ، ۹۸۰۰۲ ، ۹۲۵۰۲ ، ۹۳۵۰۲
     transferredBonds: 0, // کد ۸۱۰۱۰
@@ -36,9 +36,9 @@ export const INITIAL_FORM_13_ROWS = [
   {
     id: "bnd_3",
     creditType: "تملک سرمایه‌ای",
-    bondTitle: "اوراق تسویه خزانه و منفعت طرح‌های عمرانی",
-    bondSymbol: "تسویه - تملک",
-    issueDate: "1404/03/01",
+    bondTitle: "",
+    bondSymbol: "",
+    issueDate: "",
     receivedBonds: 0, // کدهای ۴۱۰۰۳ ، ۸۱۰۱۰ ، ۸۱۰۱۷
     assignedBonds: 0, // کدهای ۹۹۰۰۲ ، ۹۸۰۰۲ ، ۹۲۵۰۲ ، ۹۳۵۰۲
     transferredBonds: 0, // کد ۸۱۰۱۰

@@ -19,10 +19,10 @@ function getAuthUser(c: any) {
     const payload = (c.get as any)("jwtPayload");
     if (payload && payload.username) {
       return {
-        userId: payload.sub || payload.id || "admin",
+        userId: payload.sub || payload.id || "SYSTEM",
         username: payload.username,
         userFullName: payload.fullName || payload.username,
-        userRole: payload.role || "admin"
+        userRole: payload.role || "نامشخص"
       };
     }
     const header = c.req.header("Authorization");
@@ -31,7 +31,7 @@ function getAuthUser(c: any) {
       const decoded = verifyToken(rawToken) as any;
       if (decoded && decoded.username) {
         return {
-          userId: decoded.sub || decoded.id || "admin",
+          userId: decoded.sub || decoded.id || "SYSTEM",
           username: decoded.username,
           userFullName: decoded.fullName || decoded.username,
           userRole: decoded.role || "admin"
@@ -48,6 +48,16 @@ function getAuthUser(c: any) {
 }
 
 // ─── Agreements ───────────────────────────────────────────────────────────────
+
+/**
+ * تولید شمارهٔ ترتیبی واقعی برای رکوردهای اعتباری.
+ * شماره از تعداد رکوردهای موجود همان مجموعه ساخته می‌شود؛ هیچ شماره‌ای بر پایهٔ
+ * زمان سیستم یا اعداد تصادفی تولید نمی‌شود.
+ */
+async function nextSequenceNumber(db: any, collectionName: string, field: string, prefix: string): Promise<string> {
+  const count = await db.collection(collectionName).countDocuments({ [field]: { $regex: `^${prefix}` } });
+  return `${prefix}${String(count + 1).padStart(6, "0")}`;
+}
 
 router.get("/agreements", async (c) => {
   const db = getDb();
@@ -82,7 +92,7 @@ router.get("/agreements", async (c) => {
 
 router.post("/agreements", async (c) => {
   const body = await c.req.json();
-  const agreement_number = body.agreement_number || `AGR-${body.fiscal_year || 1405}-${Date.now()}`;
+  const agreement_number = body.agreement_number || await nextSequenceNumber(getDb(), "agreements", "agreement_number", `AGR-${body.fiscal_year || 1405}-`);
   
   // کدهای اتوماتیک حسابداری طبق الزامات: هزینه‌ای (92001/91001) | عمرانی (92002/91002)
   const isCapital = body.credit_category === "capital";
@@ -120,7 +130,7 @@ router.post("/agreements", async (c) => {
   // ثبت سند حسابداری دوبل در دفتر کل (journal_documents) و ورود به چرخه تأیید سازمانی
   if (body.status === "confirmed" || body.issue_journal_voucher !== false) {
     try {
-      const docNum = `DOC-AGR-${Date.now()}`;
+      const docNum = await nextSequenceNumber(getDb(), "journal_documents", "document_number", "DOC-AGR-");
       await getDb().collection("journal_documents").insertOne({
         document_number: docNum,
         document_type: "BUDGET_AGREEMENT",
@@ -238,7 +248,7 @@ router.post("/agreements/:id", async (c) => {
       const isReduction = diff < 0;
       const absAmount = Math.abs(diff);
 
-      const docNum = `DOC-AMEND-${Date.now()}`;
+      const docNum = await nextSequenceNumber(getDb(), "journal_documents", "document_number", "DOC-AMEND-");
       await getDb().collection("journal_documents").insertOne({
         document_number: docNum,
         document_type: isReduction ? "AGREEMENT_REDUCTION" : "AGREEMENT_INCREASE",
@@ -399,7 +409,7 @@ router.post("/allocations", async (c) => {
     }
   }
 
-  const allocation_number = body.allocation_number || `ALLOC-${body.fiscal_year || 1404}-${Date.now()}`;
+  const allocation_number = body.allocation_number || await nextSequenceNumber(getDb(), "credit_allocations", "allocation_number", `ALLOC-${body.fiscal_year || 1404}-`);
   const totalAmount = Number(body.amount) || 0;
 
   const result = await db.collection<CreditAllocation>("credit_allocations").insertOne({
@@ -417,7 +427,7 @@ router.post("/allocations", async (c) => {
 
   // ایجاد سند حسابداری تعهدی بودجه‌ای تخصیص و ورود آن به چرخه تأیید
   try {
-    const docNum = `DOC-ALLOC-${Date.now()}`;
+    const docNum = await nextSequenceNumber(getDb(), "journal_documents", "document_number", "DOC-ALLOC-");
     await db.collection("journal_documents").insertOne({
       document_number: docNum,
       document_type: "CREDIT_ALLOCATION",
@@ -521,7 +531,7 @@ router.get("/requests", async (c) => {
 
 router.post("/requests", async (c) => {
   const body = await c.req.json();
-  const request_number = body.request_number || `REQ-${body.fiscal_year || 1403}-${Date.now()}`;
+  const request_number = body.request_number || await nextSequenceNumber(getDb(), "budget_requests", "request_number", `REQ-${body.fiscal_year || 1403}-`);
   const result = await getDb().collection("budget_requests").insertOne({
     ...body,
     request_number,
@@ -570,7 +580,7 @@ router.get("/receipts", async (c) => {
 
 router.post("/receipts", async (c) => {
   const body = await c.req.json();
-  const receipt_number = `REC-${body.fiscal_year}-${Date.now()}`;
+  const receipt_number = await nextSequenceNumber(getDb(), "credit_receipts", "receipt_number", `REC-${body.fiscal_year}-`);
   const result = await getDb().collection<CreditReceipt>("credit_receipts").insertOne({
     ...body,
     receipt_number,
@@ -589,7 +599,7 @@ router.get("/delegations", async (c) => {
 
 router.post("/delegations", async (c) => {
   const body = await c.req.json();
-  const delegation_number = `DEL-${body.fiscal_year}-${Date.now()}`;
+  const delegation_number = await nextSequenceNumber(getDb(), "credit_delegations", "delegation_number", `DEL-${body.fiscal_year}-`);
   const result = await getDb().collection<CreditDelegation>("credit_delegations").insertOne({
     ...body,
     delegation_number,
@@ -707,167 +717,6 @@ router.post("/definitions/:id/delete", async (c) => {
   return c.json({ message: "اعتبار با موفقیت حذف شد" });
 });
 
-// ─── تابع کمکی تزریق داده‌های نمونه بودجه در صورت خالی بودن دیتابیس ───────────
-async function seedMockBudgetData(db: any) {
-  const count = await db.collection("agreements").countDocuments({});
-  if (count > 0) return;
-
-  console.log("✓ Seeding mock budget agreements and allocations...");
-
-  const agr1Id = new ObjectId();
-  const agr2Id = new ObjectId();
-  const agr3Id = new ObjectId();
-
-  await db.collection("agreements").insertMany([
-    {
-      _id: agr1Id,
-      agreement_number: "AGR-1403-101",
-      title: "برنامه خدمات پشتیبانی و نوسازی اداری",
-      fiscal_year: 1403,
-      total_amount: 1500000000,
-      program_code: "11001",
-      activity_code: "01",
-      chapter_code: "110200",
-      status: "confirmed",
-      description: "طرح خرید و بهسازی ماشین آلات اداری"
-    },
-    {
-      _id: agr2Id,
-      agreement_number: "AGR-1403-102",
-      title: "برنامه توسعه فناوری اطلاعات و نرم‌افزارهای مالی",
-      fiscal_year: 1403,
-      total_amount: 3000000000,
-      program_code: "12002",
-      activity_code: "02",
-      chapter_code: "232000",
-      status: "confirmed",
-      description: "طرح توسعه نرم افزارهای جامع و شبکه"
-    },
-    {
-      _id: agr3Id,
-      agreement_number: "AGR-1403-103",
-      title: "برنامه عمران و تعمیرات اساسی ساختمان‌ها",
-      fiscal_year: 1403,
-      total_amount: 5000000000,
-      program_code: "13003",
-      activity_code: "03",
-      chapter_code: "110100",
-      status: "confirmed",
-      description: "طرح بهسازی ابنیه و ساختمان های ستادی"
-    }
-  ]);
-
-  await db.collection("credit_allocations").insertMany([
-    {
-      allocation_number: "ALLOC-1403-201",
-      agreement_id: agr1Id,
-      fiscal_year: 1403,
-      amount: 500000000,
-      status: "allocated"
-    },
-    {
-      allocation_number: "ALLOC-1403-202",
-      agreement_id: agr2Id,
-      fiscal_year: 1403,
-      amount: 1200000000,
-      status: "allocated"
-    },
-    {
-      allocation_number: "ALLOC-1403-203",
-      agreement_id: agr3Id,
-      fiscal_year: 1403,
-      amount: 2000000000,
-      status: "allocated"
-    }
-  ]);
-
-  await db.collection("credit_delegations").insertMany([
-    {
-      delegation_number: "DEL-1403-301",
-      fiscal_year: 1403,
-      amount: 300000000,
-      from_unit: "مرکز",
-      to_unit: "معاونت پشتیبانی و توسعه منابع",
-      status: "confirmed"
-    },
-    {
-      delegation_number: "DEL-1403-302",
-      fiscal_year: 1403,
-      amount: 500000000,
-      from_unit: "مرکز",
-      to_unit: "اداره کل فناوری اطلاعات",
-      status: "confirmed"
-    }
-  ]);
-
-  // ثبت اسناد حسابداری هزینه فرضی متناظر
-  await db.collection("journal_documents").insertMany([
-    {
-      document_number: "DOC-1403-BUD1",
-      document_type: "GENERAL_PAYMENT",
-      fiscal_year: 1403,
-      status: "CONFIRMED",
-      document_date: "1403/05/10",
-      description: "سند هزینه واحد اداری - معاونت پشتیبانی و توسعه منابع",
-      lines: [
-        { account_code: "110200", account_name: "فصل ماشین آلات و تجهیزات", debit: 350000000, credit: 0, is_budgetary: true },
-        { account_code: "11001", account_name: "بانک پرداخت هزینه", debit: 0, credit: 350000000, is_budgetary: false }
-      ]
-    },
-    {
-      document_number: "DOC-1403-BUD2",
-      document_type: "GENERAL_PAYMENT",
-      fiscal_year: 1403,
-      status: "CONFIRMED",
-      document_date: "1403/06/15",
-      description: "سند توسعه سامانه مالی - اداره کل فناوری اطلاعات",
-      lines: [
-        { account_code: "232000", account_name: "فصل دارایی‌های نامشهود", debit: 800000000, credit: 0, is_budgetary: true },
-        { account_code: "11001", account_name: "بانک پرداخت هزینه", debit: 0, credit: 800000000, is_budgetary: false }
-      ]
-    },
-    {
-      document_number: "DOC-1403-BUD3",
-      document_type: "GENERAL_PAYMENT",
-      fiscal_year: 1403,
-      status: "CONFIRMED",
-      document_date: "1403/07/20",
-      description: "سند بهسازی ابنیه مرکزی - اداره کل عمران و بهسازی",
-      lines: [
-        { account_code: "110100", account_name: "فصل ساختمان و مستحدثات", debit: 1500000000, credit: 0, is_budgetary: true },
-        { account_code: "11001", account_name: "بانک پرداخت هزینه", debit: 0, credit: 1500000000, is_budgetary: false }
-      ]
-    }
-  ]);
-
-  // ثبت درخواست‌های وجه فرضی متناظر
-  const reqCount = await db.collection("budget_requests").countDocuments({});
-  if (reqCount === 0) {
-    await db.collection("budget_requests").insertMany([
-      {
-        request_number: "REQ-1403-501",
-        agreement_id: agr1Id,
-        fiscal_year: 1403,
-        amount: 400000000,
-        requesting_unit: "معاونت پشتیبانی و توسعه منابع",
-        request_date: "1403/04/10",
-        status: "approved",
-        description: "درخواست وجه جهت خرید اقلام اداری"
-      },
-      {
-        request_number: "REQ-1403-502",
-        agreement_id: agr2Id,
-        fiscal_year: 1403,
-        amount: 900000000,
-        requesting_unit: "اداره کل فناوری اطلاعات",
-        request_date: "1403/05/12",
-        status: "pending",
-        description: "درخواست تخصیص اعتبار خرید تجهیزات شبکه"
-      }
-    ]);
-  }
-}
-
 // ─── GET /api/credits/filters — دریافت فیلترهای پویا ────────────────────────
 router.get("/filters", async (c) => {
   try {
@@ -878,8 +727,6 @@ router.get("/filters", async (c) => {
     }
     const yearNum = Number(fiscalYear);
 
-    // بررسی و تزریق داده‌های فرضی در صورت خالی بودن دیتابیس (غیرفعال شد)
-    // await seedMockBudgetData(db);
 
     const agreements = await db.collection<Agreement>("agreements").find({ fiscal_year: yearNum }).toArray();
     
@@ -905,10 +752,11 @@ router.get("/filters", async (c) => {
       if (del.from_unit) unitsSet.add(del.from_unit);
     }
     
-    if (unitsSet.size === 0) {
-      unitsSet.add("معاونت پشتیبانی و توسعه منابع");
-      unitsSet.add("اداره کل فناوری اطلاعات");
-      unitsSet.add("اداره کل عمران و بهسازی");
+    // واحدهای سازمانی فقط از دادهٔ واقعی خوانده می‌شود: هم مقصد/مبدأ تخصیص‌های ثبت‌شده و
+    // هم واحدهای سازمانی تعریف‌شده در سامانه. هیچ فهرست نمونه‌ای جایگزین نمی‌شود.
+    const departments = await db.collection("departments").find({ isActive: { $ne: false } }).sort({ code: 1 }).toArray();
+    for (const dept of departments) {
+      if (dept?.name) unitsSet.add(String(dept.name));
     }
 
     const orgUnits = Array.from(unitsSet).map((unit) => ({ value: unit, label: unit }));
@@ -939,8 +787,6 @@ router.get("/performance", async (c) => {
 
     const yearNum = Number(fiscalYear);
 
-    // بررسی و تزریق داده‌های فرضی در صورت خالی بودن دیتابیس (غیرفعال شد)
-    // await seedMockBudgetData(db);
 
     // ۱. موافقت‌نامه‌ها (بودجه مصوب)
     const agrFilter: any = { fiscal_year: yearNum };
@@ -1356,7 +1202,7 @@ router.get("/budget/amendments", async (c) => {
 
 router.post("/budget/amendments", async (c) => {
   const body = await c.req.json();
-  const amendment_number = `AMD-${body.fiscal_year || 1403}-${Date.now()}`;
+  const amendment_number = await nextSequenceNumber(getDb(), "budget_amendments", "amendment_number", `AMD-${body.fiscal_year || 1403}-`);
   const doc = {
     ...body,
     amendment_number,
@@ -1401,8 +1247,8 @@ router.get("/funding/requests", async (c) => {
 
 router.post("/funding/requests", async (c) => {
   const body = await c.req.json();
-  const request_number = `FND-REQ-${body.fiscal_year || 1403}-${Date.now()}`;
-  const confirmation_code = `CNF-${Math.floor(100000 + Math.random() * 900000)}`;
+  const request_number = await nextSequenceNumber(getDb(), "credit_funding_requests", "request_number", `FND-REQ-${body.fiscal_year || 1403}-`);
+  const confirmation_code = await nextSequenceNumber(getDb(), "credit_funding_requests", "confirmation_code", "CNF-");
   const doc = {
     ...body,
     request_number,
@@ -1449,7 +1295,7 @@ router.get("/obligations", async (c) => {
 
 router.post("/obligations", async (c) => {
   const body = await c.req.json();
-  const obligation_number = `OBL-${body.fiscal_year || 1403}-${Date.now()}`;
+  const obligation_number = await nextSequenceNumber(getDb(), "credit_obligations", "obligation_number", `OBL-${body.fiscal_year || 1403}-`);
   const doc = {
     ...body,
     obligation_number,
@@ -1526,7 +1372,7 @@ router.get("/realizations", async (c) => {
 
 router.post("/realizations", async (c) => {
   const body = await c.req.json();
-  const realization_number = `RLZ-${body.fiscal_year || 1403}-${Date.now()}`;
+  const realization_number = await nextSequenceNumber(getDb(), "credit_realizations", "realization_number", `RLZ-${body.fiscal_year || 1403}-`);
   const doc = {
     ...body,
     realization_number,
@@ -1571,7 +1417,7 @@ router.get("/payments/remittances", async (c) => {
 
 router.post("/payments/remittances", async (c) => {
   const body = await c.req.json();
-  const remittance_number = `REM-${body.fiscal_year || 1403}-${Date.now()}`;
+  const remittance_number = await nextSequenceNumber(getDb(), "credit_remittances", "remittance_number", `REM-${body.fiscal_year || 1403}-`);
   const doc = {
     ...body,
     remittance_number,
@@ -1591,7 +1437,7 @@ router.get("/payments/returns", async (c) => {
 
 router.post("/payments/returns", async (c) => {
   const body = await c.req.json();
-  const return_number = `RET-${body.fiscal_year || 1403}-${Date.now()}`;
+  const return_number = await nextSequenceNumber(getDb(), "credit_returns", "return_number", `RET-${body.fiscal_year || 1403}-`);
   const doc = {
     ...body,
     return_number,
@@ -1983,8 +1829,8 @@ router.get("/receipts", async (c) => {
 
 router.post("/receipts", async (c) => {
   const body = await c.req.json();
-  const receipt_number = body.receipt_number || `RCPT-${body.fiscalYear || body.fiscal_year || 1404}-${Date.now()}`;
-  const receiptBaseCode = body.receiptBaseCode || `RCPT-BASE-${Math.floor(100000 + Math.random() * 900000)}`;
+  const receipt_number = body.receipt_number || await nextSequenceNumber(getDb(), "credit_receipts", "receipt_number", `RCPT-${body.fiscalYear || body.fiscal_year || 1404}-`);
+  const receiptBaseCode = body.receiptBaseCode || await nextSequenceNumber(getDb(), "credit_receipts", "receiptBaseCode", "RCPT-BASE-");
 
   const doc = {
     ...body,
@@ -2002,7 +1848,7 @@ router.post("/receipts", async (c) => {
   let journalDocNum = null;
   if (body.issue_journal_voucher !== false) {
     try {
-      journalDocNum = `DOC-RCPT-${Date.now()}`;
+      journalDocNum = await nextSequenceNumber(getDb(), "journal_documents", "document_number", "DOC-RCPT-");
       const isCapital = body.creditCategory === "capital" || body.credit_category === "capital";
       const isCentral = body.creditType === "central" || body.credit_type === "notified" || body.creditType === "notified";
       const isPrior = body.yearType === "prior" || String(body.yearType) === "3" || body.yearType === "سنواتی";

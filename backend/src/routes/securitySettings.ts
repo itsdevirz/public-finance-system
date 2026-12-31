@@ -97,8 +97,8 @@ router.post("/policy", requireRole(["admin"]), async (c) => {
     );
 
     const clientIp = c.req.header("x-forwarded-for") || c.req.header("x-real-ip") || "127.0.0.1";
-    const currentAdminUsername = payload.username || "admin";
-    const currentAdminRole = payload.role || "admin";
+    const currentAdminUsername = payload.username || "نامشخص";
+    const currentAdminRole = payload.role || "نامشخص";
 
     // تابع کمکی برای استخراج مقدار کلیدهای عادی و تو در تو (Nested)
     const getNestedValue = (obj: any, path: string) => {
@@ -415,9 +415,9 @@ router.post("/validate-internal-transit", async (c) => {
 
     if (!validation.valid && policy.auditTransitSecurityViolations !== false) {
       await logAuditEvent({
-        userId: payload?.sub || "system",
-        username: payload?.username || "system",
-        userRole: payload?.role || "سیستم",
+        userId: payload?.sub || "SYSTEM",
+        username: payload?.username || "نامشخص",
+        userRole: payload?.role || "نامشخص",
         action: `ممانعت از انتقال غیرامن داده بین بخش‌های داخلی محصول (الزام FPT_ITT.1.1 افتا): ${validation.reason}`,
         eventType: AFTA_LOG_EVENT_TYPES.SECURITY_FUNCTION_FAILURE,
         resource: "internal_transit_channel",
@@ -466,9 +466,9 @@ router.post("/validate-data-interoperability", async (c) => {
 
     if (!validation.valid) {
       await logAuditEvent({
-        userId: payload?.sub || "system",
-        username: payload?.username || "system",
-        userRole: payload?.role || "سیستم",
+        userId: payload?.sub || "SYSTEM",
+        username: payload?.username || "نامشخص",
+        userRole: payload?.role || "نامشخص",
         action: `عدم امکان تبادل/تفسیر یکسان داده امنیتی با محصولات IT خارجی (الزام FPT_TDC.1.1/2 افتا): ${validation.reason}`,
         eventType: AFTA_LOG_EVENT_TYPES.SECURITY_FUNCTION_FAILURE,
         resource: "security_data_interoperability",
@@ -508,9 +508,9 @@ router.post("/update-system-time", requireRole(["admin"]), async (c) => {
 
     // ثبت‌نشان تغییر زمان (الزام FPT_STM.1.1)
     await logAuditEvent({
-      userId: payload?.sub || "admin_01",
-      username: payload?.username || "admin",
-      userRole: payload?.role || "مدیر سیستم",
+      userId: payload?.sub || "SYSTEM",
+      username: payload?.username || "نامشخص",
+      userRole: payload?.role || "نامشخص",
       action: `تغییر و همگام‌سازی زمان سیستم محلی از منبع '${syncSource}' (الزام FPT_STM.1.1 افتا)`,
       eventType: AFTA_LOG_EVENT_TYPES.SYSTEM_TIME_CHANGE,
       resource: "system_clock",
@@ -573,7 +573,7 @@ router.post("/check-updates", requireRole(["admin"]), async (c) => {
     const validation = validateProductSoftwareUpdate(
       {
         updateMethod: "AUTO_SEARCH",
-        userRole: payload?.role || "admin"
+        userRole: payload?.role || "نامشخص"
       },
       policy
     );
@@ -583,9 +583,9 @@ router.post("/check-updates", requireRole(["admin"]), async (c) => {
     }
 
     await logAuditEvent({
-      userId: payload?.sub || "admin_01",
-      username: payload?.username || "admin",
-      userRole: payload?.role || "مدیر سیستم",
+      userId: payload?.sub || "SYSTEM",
+      username: payload?.username || "نامشخص",
+      userRole: payload?.role || "نامشخص",
       action: "جستجوی بروزرسانی‌های نرم‌افزار و میان‌افزار محصول توسط مدیر سیستم (الزام FPT_TUD_EXT.1.2 افتا)",
       eventType: AFTA_LOG_EVENT_TYPES.ADMIN_FUNCTION_USAGE,
       resource: "software_firmware_updates",
@@ -621,7 +621,7 @@ router.post("/apply-update", requireRole(["admin"]), async (c) => {
     const validation = validateProductSoftwareUpdate(
       {
         updateMethod: body.updateMethod || "MANUAL_AFTER_VERIFICATION",
-        userRole: payload?.role || "admin",
+        userRole: payload?.role || "نامشخص",
         patchVersion: body.patchVersion || "v2.5.1",
         publishedHashHex: body.publishedHashHex,
         digitalSignatureHex: body.digitalSignatureHex,
@@ -632,9 +632,9 @@ router.post("/apply-update", requireRole(["admin"]), async (c) => {
 
     if (!validation.valid) {
       await logAuditEvent({
-        userId: payload?.sub || "admin_01",
-        username: payload?.username || "admin",
-        userRole: payload?.role || "مدیر سیستم",
+        userId: payload?.sub || "SYSTEM",
+        username: payload?.username || "نامشخص",
+        userRole: payload?.role || "نامشخص",
         action: `تلاش ناموفق برای بروزرسانی نرم‌افزار/میان‌افزار محصول: ${validation.reason}`,
         eventType: AFTA_LOG_EVENT_TYPES.SECURITY_FUNCTION_FAILURE,
         resource: "software_firmware_updates",
@@ -649,9 +649,9 @@ router.post("/apply-update", requireRole(["admin"]), async (c) => {
     }
 
     await logAuditEvent({
-      userId: payload?.sub || "admin_01",
-      username: payload?.username || "admin",
-      userRole: payload?.role || "مدیر سیستم",
+      userId: payload?.sub || "SYSTEM",
+      username: payload?.username || "نامشخص",
+      userRole: payload?.role || "نامشخص",
       action: `اعمال موفقیت‌آمیز بروزرسانی نرم‌افزار/میان‌افزار نسخه ${body.patchVersion || "جدید"} توسط مدیر سیستم (الزام FPT_TUD_EXT.1.2 افتا)`,
       eventType: AFTA_LOG_EVENT_TYPES.FUNCTION_BEHAVIOR_CHANGE,
       resource: "software_firmware_updates",
@@ -697,9 +697,9 @@ router.post("/verify-update-authenticity", requireRole(["admin"]), async (c) => 
 
     if (!validation.valid) {
       await logAuditEvent({
-        userId: payload?.sub || "admin_01",
-        username: payload?.username || "admin",
-        userRole: payload?.role || "مدیر سیستم",
+        userId: payload?.sub || "SYSTEM",
+        username: payload?.username || "نامشخص",
+        userRole: payload?.role || "نامشخص",
         action: `تلاش ناموفق برای احراز اصالت پیش از نصب بروزرسانی خودکار (الزام FPT_TUD_EXT.1.3): ${validation.reason}`,
         eventType: AFTA_LOG_EVENT_TYPES.SECURITY_FUNCTION_FAILURE,
         resource: "auto_update_authenticity_verification",
@@ -742,9 +742,9 @@ router.post("/validate-fault-tolerance", async (c) => {
 
     if (policy.auditLogFaultEvents !== false) {
       await logAuditEvent({
-        userId: payload?.sub || "system",
-        username: payload?.username || "system",
-        userRole: payload?.role || "سیستم",
+        userId: payload?.sub || "SYSTEM",
+        username: payload?.username || "نامشخص",
+        userRole: payload?.role || "نامشخص",
         action: `ثبت رویداد اشکال و شکست نرم‌افزاری و اجرای سازوکار تحمل خطا (الزام FRU_FLT.1.1 افتا): ماژول ${body.moduleName || "اصلی"}`,
         eventType: AFTA_LOG_EVENT_TYPES.SYSTEM_CAPABILITY_FAILURE,
         resource: "fault_tolerance_subsystem",
@@ -783,10 +783,10 @@ router.post("/validate-session-inactivity-termination", async (c) => {
 
     const validation = validateInteractiveSessionInactivityTermination(
       {
-        sessionId: body.sessionId || "sess_demo_123",
-        username: body.username || payload?.username || "user_demo",
+        sessionId: body.sessionId || "",
+        username: body.username || payload?.username || "نامشخص",
         lastActivityTimestamp: body.lastActivityTimestamp || Date.now() - (35 * 60 * 1000),
-        userRole: payload?.role || "user",
+        userRole: payload?.role || "نامشخص",
         userSpecificIdleTimeoutMinutes: body.userSpecificIdleTimeoutMinutes
       },
       policy
@@ -794,9 +794,9 @@ router.post("/validate-session-inactivity-termination", async (c) => {
 
     if (validation.terminated) {
       await logAuditEvent({
-        userId: payload?.sub || "system",
-        username: body.username || payload?.username || "user_demo",
-        userRole: payload?.role || "کاربر",
+        userId: payload?.sub || "SYSTEM",
+        username: body.username || payload?.username || "نامشخص",
+        userRole: payload?.role || "نامشخص",
         action: `خاتمه دادن به نشست غیرفعال کاربر (علت خروج: غیرفعال بودن - آستانه عدم فعالیت ${validation.configuredTimeoutMinutes} دقیقه - الزام FTA_SSL.3.1 افتا)`,
         eventType: AFTA_LOG_EVENT_TYPES.INACTIVE_USER_LOGOUT,
         resource: "session_management",
@@ -804,7 +804,7 @@ router.post("/validate-session-inactivity-termination", async (c) => {
         ip: extractClientIp(c),
         userAgent: c.req.header("user-agent"),
         details: {
-          sessionId: body.sessionId || "sess_demo_123",
+          sessionId: body.sessionId || "",
           logoutReason: "غیرفعال بودن",
           idleMinutes: validation.idleDurationMinutes,
           configuredIdleTimeoutMinutes: validation.configuredTimeoutMinutes,
@@ -905,8 +905,8 @@ router.post("/audit-config", requireRole(["admin"]), async (c) => {
 
     // Identify changed keys and log AUDIT_LOG_CONFIG_CHANGE for each change
     const clientIp = c.req.header("x-forwarded-for") || c.req.header("x-real-ip") || "127.0.0.1";
-    const userRole = payload?.role || "مدیر سیستم";
-    const username = payload?.username || "netel";
+    const userRole = payload?.role || "نامشخص";
+    const username = payload?.username || "نامشخص";
 
     let changeCount = 0;
     for (const key of Object.keys(newConfig)) {
@@ -917,7 +917,7 @@ router.post("/audit-config", requireRole(["admin"]), async (c) => {
         const actionDesc = `${label} - ${statusStr}`;
 
         await logAuditEvent({
-          userId: payload?.sub || "admin_01",
+          userId: payload?.sub || "SYSTEM",
           username,
           userRole,
           action: actionDesc,
@@ -935,7 +935,7 @@ router.post("/audit-config", requireRole(["admin"]), async (c) => {
     // If no specific key changed, still issue a generic change event if requested
     if (changeCount === 0) {
       await logAuditEvent({
-        userId: payload?.sub || "admin_01",
+        userId: payload?.sub || "SYSTEM",
         username,
         userRole,
         action: "بررسی و تایید پیکربندی موارد رویدادنگاری",
@@ -960,8 +960,8 @@ router.post("/validate-user-data", async (c) => {
   const payload = (c.get as any)("jwtPayload");
   const body = await c.req.json().catch(() => ({}));
   const clientIp = c.req.header("x-forwarded-for") || c.req.header("x-real-ip") || "127.0.0.1";
-  const username = payload?.username || "admin";
-  const userRole = payload?.role || "مدیر سیستم";
+  const username = payload?.username || "نامشخص";
+  const userRole = payload?.role || "نامشخص";
 
   const {
     type = "ATTACHMENT_SUCCESS",
@@ -1004,7 +1004,7 @@ router.post("/validate-user-data", async (c) => {
       : defaultMsg;
 
     await logAuditEvent({
-      userId: payload?.sub || "admin_01",
+      userId: payload?.sub || "SYSTEM",
       username,
       userRole,
       action: actionDesc,
@@ -1030,7 +1030,7 @@ router.post("/validate-user-data", async (c) => {
     // ردیف ۲ تصویر راهنما: لاگ حذف ضمیمه
     const actionDesc = `AttachmentName: '${generatedUniqueName}' OrginalAttachmentName: '${originalFileName}' TaskId: '${taskId}' TaskRotationId: '${taskRotationId}' DocId: '${docId}' DocType: '${docType}' DocCount: '${docCount}' DataType: '${dataType}' IsAttached: 'True' Type: '0'`;
     await logAuditEvent({
-      userId: payload?.sub || "admin_01",
+      userId: payload?.sub || "SYSTEM",
       username,
       userRole,
       action: actionDesc,
@@ -1057,7 +1057,7 @@ router.post("/validate-user-data", async (c) => {
   // ردیف ۱ تصویر راهنما: لاگ افزودن/ایمپورت ضمیمه
   const actionDesc = `AttachmentName: '${generatedUniqueName}' OrginalAttachmentName: '${originalFileName}' TaskId: '${taskId}' TaskRotationId: '${taskRotationId}' DocId: '${docId}' DocType: '${docType}' DocCount: '${docCount}' DataType: '${dataType}' IsAttached: 'True' Type: '0'`;
   await logAuditEvent({
-    userId: payload?.sub || "admin_01",
+    userId: payload?.sub || "SYSTEM",
     username,
     userRole,
     action: actionDesc,
@@ -1403,194 +1403,6 @@ router.get("/audit-logs", requireRole(["admin"]), async (c) => {
   }
 });
 
-// POST /api/security/simulate-read-failure - Simulate a failed audit log read attempt for AFTA compliance
-router.post("/simulate-read-failure", async (c) => {
-  const payload = (c.get as any)("jwtPayload");
-  const clientIp = extractClientIp(c);
-  const userAgent = c.req.header("user-agent") || "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
-  
-  await logAuditEvent({
-    userId: payload?.sub || "usr_unauthorized_01",
-    username: payload?.username || "unauthorized_user",
-    userRole: payload?.role || "حسابدار",
-    action: AFTA_LOG_EVENT_TYPES.AUDIT_LOG_READ_FAILURE,
-    eventType: AFTA_LOG_EVENT_TYPES.AUDIT_LOG_READ_FAILURE,
-    resource: "/api/security/audit-logs",
-    method: "GET",
-    result: "FAILURE",
-    ip: clientIp,
-    userAgent,
-    errorCode: 403,
-    details: {
-      error: "Access Denied: Attempted unauthorized read access to security audit log records",
-      requestedEndpoint: "/api/security/audit-logs",
-      location: "ایران (تهران)"
-    }
-  });
-
-  return c.json({
-    success: true,
-    message: "رویداد تلاش ناموفق برای خواندن ثبت‌نشان‌ها با ثبت دقیق IP، آدرس مسیر و متاداده‌ها ایجاد گردید."
-  });
-});
-
-// POST /api/security/report-security-failure - Log security function failure (AFTA Clause 1 Table 6-2)
-router.post("/report-security-failure", async (c) => {
-  const payload = (c.get as any)("jwtPayload");
-  const body = await c.req.json().catch(() => ({}));
-  const clientIp = body.clientIp || extractClientIp(c);
-  const userAgent = c.req.header("user-agent") || "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
-  
-  const timestampStr = body.timestampStr || getShamsiDetails().shamsiDateTime;
-  const errorSummary = body.errorSummary || "System.Data.Entity.Core.EntityException: The underlying provider failed on Open. ---> System.Data.SqlClient.SqlException: SQL Server service has been paused.";
-  const formattedAction = `#. error at ${timestampStr}.\nSummary: ${errorSummary}`;
-
-  await logAuditEvent({
-    userId: payload?.sub || "sys_admin",
-    username: payload?.username || "admin",
-    userRole: payload?.role === "admin" ? "مدیر" : (payload?.role || "مدیر"),
-    action: formattedAction,
-    eventType: AFTA_LOG_EVENT_TYPES.SECURITY_FUNCTION_FAILURE,
-    resource: "توابع امنیتی محصول",
-    method: "ERROR",
-    result: "FAILURE",
-    ip: clientIp,
-    userAgent,
-    errorCode: 500,
-    details: {
-      tableName: "توابع امنیتی محصول",
-      aftaClause: "6-2-1",
-      timestampStr,
-      errorSummary,
-      operation: "خطا"
-    }
-  });
-
-  return c.json({
-    success: true,
-    message: "رویداد شکست در کارکردهای امنیتی محصول با الگوی استاندارد افتا به ثبت‌نشان‌ها اضافه شد."
-  });
-});
-
-// POST /api/security/report-capability-failure - Log system capability failure (AFTA Clause 1 Table 7-2)
-router.post("/report-capability-failure", async (c) => {
-  const payload = (c.get as any)("jwtPayload");
-  const body = await c.req.json().catch(() => ({}));
-  const clientIp = body.clientIp || extractClientIp(c);
-  const userAgent = c.req.header("user-agent") || "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
-  
-  const timestampStr = body.timestampStr || getShamsiDetails().shamsiDateTime;
-  const errorSummary = body.errorSummary || "System.Data.Entity.Core.EntityException: The underlying provider failed on Open. ---> System.Data.SqlClient.SqlException: SQL Server service has been paused.";
-  const formattedAction = `#. error at ${timestampStr}.\nSummary: ${errorSummary}`;
-
-  await logAuditEvent({
-    userId: payload?.sub || "sys_admin",
-    username: payload?.username || "admin",
-    userRole: payload?.role === "admin" ? "مدیر" : (payload?.role || "مدیر"),
-    action: formattedAction,
-    eventType: AFTA_LOG_EVENT_TYPES.SYSTEM_CAPABILITY_FAILURE,
-    resource: "توابع کارکردی محصول",
-    method: "ERROR",
-    result: "FAILURE",
-    ip: clientIp,
-    userAgent,
-    errorCode: 500,
-    details: {
-      tableName: "توابع کارکردی محصول",
-      aftaClause: "7-2-1",
-      timestampStr,
-      errorSummary,
-      operation: "خطا"
-    }
-  });
-
-  return c.json({
-    success: true,
-    message: "رویداد شکست در قابلیت‌های کارکردی محصول با الگوی استاندارد افتا به ثبت‌نشان‌ها اضافه شد."
-  });
-});
-
-// POST /api/security/report-session-establishment-failure - Log session establishment attempt/prevention (AFTA Clause 7 Table 8-2 & Clause 8 Table 3-2)
-router.post("/report-session-establishment-failure", async (c) => {
-  const payload = (c.get as any)("jwtPayload");
-  const body = await c.req.json().catch(() => ({}));
-  const clientIp = body.clientIp || extractClientIp(c);
-  const userAgent = c.req.header("user-agent") || "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
-  
-  const restrictionType = body.restrictionType || "IP"; // "IP" | "TIME"
-  const formattedAction = restrictionType === "TIME" 
-    ? "امکان ورود به سیستم در این بازه زمانی برای شما وجود ندارد."
-    : "آدرس ماشین جاری جهت ورود کاربران ارشد مجاز نمی باشد";
-
-  await logAuditEvent({
-    userId: payload?.sub || "usr_senior_01",
-    username: payload?.username || "کاربر ارشد",
-    userRole: payload?.role === "admin" ? "مدیر" : (payload?.role || "مدیر"),
-    action: formattedAction,
-    eventType: AFTA_LOG_EVENT_TYPES.SESSION_ESTABLISHMENT_ATTEMPT,
-    resource: "لاگ های احراز هویت",
-    method: "POST",
-    result: "FAILURE",
-    ip: clientIp,
-    userAgent,
-    errorCode: 403,
-    details: {
-      tableName: "لاگ های احراز هویت",
-      aftaClause: restrictionType === "TIME" ? "8-2-7-4" : "8-2-7-1",
-      requestType: "ورود به سامانه",
-      requestResult: "ناموفق",
-      restrictionType
-    }
-  });
-
-  return c.json({
-    success: true,
-    message: "رویداد تلاش برقراری نشست (ممانعت بر اساس آدرس ماشین / بازه زمانی) با الگوی استاندارد افتا ثبت شد."
-  });
-});
-
-// POST /api/security/report-concurrent-session-limit - Log concurrent session limit (AFTA Clause 1 Table 8-2)
-router.post("/report-concurrent-session-limit", async (c) => {
-  const payload = (c.get as any)("jwtPayload");
-  const body = await c.req.json().catch(() => ({}));
-  const clientIp = body.clientIp || extractClientIp(c);
-  const userAgent = c.req.header("user-agent") || "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
-  
-  const type = body.type || "LIMIT_EXCEEDED"; // "LIMIT_EXCEEDED" | "SESSION_KICKOUT"
-  const username = body.username || payload?.username || "کاربر ارشد";
-  const userRole = payload?.role === "admin" ? "مدیر" : (payload?.role || "مدیر");
-
-  const formattedAction = type === "SESSION_KICKOUT"
-    ? `کاربر '${username}:${clientIp}' به علت برقرای نشست همزمان جدید از سامانه خارج شد`
-    : "حداکثر تعداد ارتباط همزمان برای این کاربر پر شده است،امکان ورود به سیستم وجود ندارد.";
-
-  await logAuditEvent({
-    userId: payload?.sub || "usr_senior_01",
-    username,
-    userRole,
-    action: formattedAction,
-    eventType: AFTA_LOG_EVENT_TYPES.CONCURRENT_SESSION_LIMIT_EXCEEDED,
-    resource: "لاگ های احراز هویت",
-    method: type === "SESSION_KICKOUT" ? "DELETE" : "POST",
-    result: type === "SESSION_KICKOUT" ? "SUCCESS" : "FAILURE",
-    ip: clientIp,
-    userAgent,
-    errorCode: type === "SESSION_KICKOUT" ? 200 : 403,
-    details: {
-      tableName: "لاگ های احراز هویت",
-      aftaClause: "8-2-1",
-      requestType: type === "SESSION_KICKOUT" ? "خروج از سامانه" : "ورود به سامانه",
-      requestResult: type === "SESSION_KICKOUT" ? "موفق" : "ناموفق",
-      limitType: type
-    }
-  });
-
-  return c.json({
-    success: true,
-    message: "رویداد محدودیت نشست‌های همزمان (پر شدن سقف/خروج خودکار) با الگوی استاندارد افتا ثبت شد."
-  });
-});
-
 // POST /api/security/audit-file-download - Log file export & download event
 router.post("/audit-file-download", async (c) => {
   const payload = (c.get as any)("jwtPayload");
@@ -1609,10 +1421,11 @@ router.post("/audit-file-download", async (c) => {
   const formattedDescription = `نام فایل: ${fileName} | قسمت/بخش: ${section} | نوع داده: ${dataType} | حجم و اندازه: ${fileSize} | فرمت: ${fileFormat} | سایر موارد: ${otherDetails}`;
 
   await logAuditEvent({
-    userId: payload?.sub || body.userId || "usr_netel_01",
-    username: payload?.username || body.username || "netel",
-    userFullName: payload?.userFullName || payload?.fullName || body.userFullName || payload?.username || "NETEL شریف",
-    userRole: payload?.role || body.userRole || "کاربر",
+    // هویت فقط از نشست واقعی خوانده می‌شود؛ هیچ نام و نقش نمونه‌ای جایگزین نمی‌شود.
+    userId: payload?.sub || body.userId,
+    username: payload?.username || body.username || "نامشخص",
+    userFullName: payload?.userFullName || payload?.fullName || body.userFullName || payload?.username || "نامشخص",
+    userRole: payload?.role || body.userRole || "نامشخص",
     action: "دانلود فایل",
     eventType: AFTA_LOG_EVENT_TYPES.DATA_EXPORT_ATTEMPT, // "همه تلاش‌ها برای خارج کردن اطلاعات از محصول"
     resource: section || "کتابخانه",
@@ -2015,7 +1828,7 @@ router.post("/ip-lockouts/unblock", requireRole(["admin"]), async (c) => {
       return c.json({ success: false, message: "وارد کردن آدرس IP الزامی است." }, 400);
     }
 
-    const adminUsername = payload?.username || "admin";
+    const adminUsername = payload?.username || "نامشخص";
     const adminUserId = payload?.sub;
 
     const unblocked = await unblockIp(targetIp, adminUsername, adminUserId);
@@ -2073,7 +1886,7 @@ router.post("/simulate-tls-client-connection", requireRole(["admin"]), async (c)
     const clientIp = extractClientIp(c);
     await logAuditEvent({
       userId: payload?.sub,
-      username: payload?.username || "admin",
+      username: payload?.username || "نامشخص",
       userRole: "مدیر سیستم",
       action: `دست‌تکانی واقعی سوکت TLS Client با آدرس '${realResult.host}:${realResult.port}' (${realResult.success ? "انطباق کامل و برقراری اتصال امن" : "عدم انطباق/رد اتصال"})`,
       eventType: AFTA_LOG_EVENT_TYPES.ADMIN_FUNCTION_USAGE,

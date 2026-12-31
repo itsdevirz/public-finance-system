@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { useAssets } from "@/context/AssetContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -37,14 +37,6 @@ export default function SalaryAdvanceForm() {
   const [errorMsg, setErrorMsg] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
-
-  // تولید خودکار شماره سند مساعده
-  useEffect(() => {
-    if (!editingId) {
-      const nextNum = (employeeAdvances?.length || 0) + 1001;
-      setForm(prev => ({ ...prev, docNumber: `ADV-${nextNum}` }));
-    }
-  }, [employeeAdvances, editingId]);
 
   function handleInputChange(field, value) {
     let sanitizedValue = toEnglishDigits(value);
@@ -257,7 +249,7 @@ export default function SalaryAdvanceForm() {
 
                 {/* شماره سند */}
                 <div className="space-y-1.5">
-                  <Label htmlFor="docNumber" className="text-xs font-bold text-slate-700">شماره سند مساعده</Label>
+                  <Label htmlFor="docNumber" className="text-xs font-bold text-slate-700">شماره سند مساعده (توسط سیستم پس از ذخیره تخصیص می‌یابد)</Label>
                   <Input
                     id="docNumber"
                     type="text"

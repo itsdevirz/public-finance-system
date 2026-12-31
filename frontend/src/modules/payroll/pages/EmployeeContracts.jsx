@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PersianDatePicker } from "@/components/ui/persian-date-picker";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Modal } from "@/components/ui/modal";
-import { FileText, Plus, Pencil, Trash2, Printer, Save, RefreshCw, ShieldCheck, ClipboardList, Info, Download, X, Search, Scan, Camera, UploadCloud, Eye } from "lucide-react";
+import { FileText, Plus, Pencil, Trash2, Printer, Save, ShieldCheck, ClipboardList, Info, Download, X, Search, Scan, Camera, UploadCloud, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { validateAndLogFileUpload } from "@/lib/fileUploadLogger";
 
@@ -25,9 +25,9 @@ const INITIAL_FORM = {
   workLocation: "دفتر مرکزی",
   status: "active", // active, completed, terminated, draft
   jobTitle: "",
-  dailyBaseSalary: 5541850,
-  housingAllowance: 30000000,
-  groceryAllowance: 22000000,
+  dailyBaseSalary: "",
+  housingAllowance: "",
+  groceryAllowance: "",
   childAllowance: 0,
   responsibilityAllowance: 0,
   expertiseAllowance: 0,
@@ -54,11 +54,8 @@ export default function EmployeeContracts() {
   // Scanner Modal states
   const [isOpenScanner, setIsOpenScanner] = useState(false);
   const [scannerContract, setScannerContract] = useState(null);
-  const [scannerTab, setScannerTab] = useState("twain"); // twain, camera, file, preview_only
-  const [isScanning, setIsScanning] = useState(false);
-  const [scanProgress, setScanProgress] = useState(0);
+  const [scannerTab, setScannerTab] = useState("file"); // file, camera, preview_only
   const [capturedImage, setCapturedImage] = useState(null);
-  const [selectedScanner, setSelectedScanner] = useState("Canon LiDE 300 - TWAIN v2.4");
   const [videoRef, setVideoRef] = useState(null);
   const [cameraActive, setCameraActive] = useState(false);
 
@@ -100,94 +97,6 @@ export default function EmployeeContracts() {
     stopCamera(activeVideo);
   };
 
-  const generateDynamicScanImage = (contract) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 600;
-    canvas.height = 800;
-    const ctx = canvas.getContext("2d");
-    
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    
-    ctx.strokeStyle = "#333333";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(25, 25, canvas.width - 50, canvas.height - 50);
-    
-    ctx.fillStyle = "#111111";
-    ctx.font = "bold 16px Arial, Tahoma, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("قرارداد کار موقت اسکن شده (وزارت کار)", canvas.width / 2, 80);
-    
-    ctx.beginPath();
-    ctx.moveTo(50, 100);
-    ctx.lineTo(canvas.width - 50, 100);
-    ctx.strokeStyle = "#111111";
-    ctx.stroke();
-    
-    ctx.textAlign = "right";
-    ctx.font = "11px Tahoma, sans-serif";
-    
-    const emp = (employees || []).find(e => (e._id === contract?.employeeId || e.id === contract?.employeeId));
-    const empName = emp ? `${emp.firstName} ${emp.lastName}` : "علیرضا مرادی";
-    const natId = emp ? emp.nationalId : "6455645645";
-    const fName = emp ? emp.fatherName : "علی";
-    
-    ctx.fillText(`شماره قرارداد: ${contract?.contractNo || "CNT-001"}`, canvas.width - 70, 140);
-    ctx.fillText(`نام کارمند: ${empName}`, canvas.width - 70, 170);
-    ctx.fillText(`نام پدر: ${fName}`, canvas.width - 70, 200);
-    ctx.fillText(`کد ملی: ${natId}`, canvas.width - 70, 230);
-    ctx.fillText(`سمت شغلی: ${contract?.jobTitle || "کارمند"}`, canvas.width - 70, 260);
-    ctx.fillText(`مدت قرارداد: از ${contract?.startDate || "۱۴۰۵/۰۴/۲۶"} تا ${contract?.endDate || "۱۴۰۶/۰۴/۲۵"}`, canvas.width - 70, 290);
-    
-    ctx.fillStyle = "#555555";
-    ctx.font = "italic 9px Tahoma, sans-serif";
-    ctx.fillText("بند ۱: این سند به منزله قرارداد رسمی منعقد شده بین کارفرما و کارمند کارمزد موقت می‌باشد.", canvas.width - 70, 350);
-    ctx.fillText("بند ۲: حقوق و مزایای قانونی شامل دستمزد پایه مصوب سال ۱۴۰۵ به حساب پرسنل پرداخت می‌شود.", canvas.width - 70, 380);
-    ctx.fillText("بند ۳: حق بیمه کارمند طبق قوانین سازمان تامین اجتماعی پرداخت خواهد شد.", canvas.width - 70, 410);
-    
-    ctx.strokeStyle = "rgba(10, 80, 220, 0.65)";
-    ctx.lineWidth = 2.5;
-    
-    ctx.beginPath();
-    ctx.moveTo(120, 680);
-    ctx.bezierCurveTo(150, 650, 170, 710, 210, 670);
-    ctx.stroke();
-    
-    ctx.beginPath();
-    ctx.moveTo(380, 685);
-    ctx.bezierCurveTo(410, 660, 430, 715, 470, 675);
-    ctx.stroke();
-    
-    ctx.beginPath();
-    ctx.arc(300, 670, 35, 0, Math.PI * 2);
-    ctx.stroke();
-    
-    ctx.font = "bold 8px Tahoma, sans-serif";
-    ctx.fillStyle = "rgba(10, 80, 220, 0.65)";
-    ctx.textAlign = "center";
-    ctx.fillText("امور اداری و مالی", 300, 665);
-    ctx.fillText("دولت ج.ا.ا", 300, 678);
-    
-    const base64 = canvas.toDataURL("image/jpeg");
-    setCapturedImage(base64);
-  };
-
-  const startPhysicalScan = () => {
-    setIsScanning(true);
-    setScanProgress(0);
-    const interval = setInterval(() => {
-      setScanProgress(p => {
-        if (p >= 100) {
-          clearInterval(interval);
-          setIsScanning(false);
-          generateDynamicScanImage(scannerContract);
-          return 100;
-        }
-        return p + 20;
-      });
-    }, 200);
-  };
-
   const handleSaveScan = async () => {
     if (!capturedImage || !scannerContract) return;
     try {
@@ -216,7 +125,7 @@ export default function EmployeeContracts() {
     setScannerContract(contract);
     setCapturedImage(contract.scannedDoc || null);
     setIsOpenScanner(true);
-    setScannerTab(contract.scannedDoc ? "preview_only" : "twain");
+    setScannerTab(contract.scannedDoc ? "preview_only" : "file");
   };
 
   // Auto-generate recommended contract number
@@ -250,9 +159,9 @@ export default function EmployeeContracts() {
         ...f,
         employeeId: empId,
         jobTitle: emp.jobTitle || emp.role || "",
-        dailyBaseSalary: emp.dailyBaseSalary || 5541850,
-        housingAllowance: emp.housingAllowance || 30000000,
-        groceryAllowance: emp.groceryAllowance || 22000000,
+        dailyBaseSalary: emp.dailyBaseSalary || "",
+        housingAllowance: emp.housingAllowance || "",
+        groceryAllowance: emp.groceryAllowance || "",
         childAllowance: emp.childAllowance || 0,
         responsibilityAllowance: emp.responsibilityAllowance || 0,
         expertiseAllowance: emp.expertiseAllowance || 0,
@@ -1033,13 +942,6 @@ export default function EmployeeContracts() {
             )}
             <button
               type="button"
-              onClick={() => { stopCamera(); setScannerTab("twain"); }}
-              className={cn("px-3 py-1 text-xs font-bold rounded-lg transition-all", scannerTab === "twain" ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600")}
-            >
-              اتصال مستقیم به اسکنر (TWAIN)
-            </button>
-            <button
-              type="button"
               onClick={() => { setScannerTab("camera"); }}
               className={cn("px-3 py-1 text-xs font-bold rounded-lg transition-all", scannerTab === "camera" ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600")}
             >
@@ -1054,49 +956,7 @@ export default function EmployeeContracts() {
             </button>
           </div>
 
-          {/* ۱. تب مستقیم اسکنر TWAIN */}
-          {scannerTab === "twain" && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <Label className="text-xs font-semibold">انتخاب دستگاه اسکنر متصل</Label>
-                  <select
-                    value={selectedScanner}
-                    onChange={e => setSelectedScanner(e.target.value)}
-                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-xs shadow-sm mt-1.5"
-                    disabled={isScanning}
-                  >
-                    <option value="Canon LiDE 300 - TWAIN v2.4">Canon LiDE 300 - TWAIN v2.4</option>
-                    <option value="HP LaserJet Pro 400 MFP - WIA">HP LaserJet Pro 400 MFP - WIA</option>
-                    <option value="Fujitsu ScanSnap iX1500 - ISIS">Fujitsu ScanSnap iX1500 - ISIS</option>
-                  </select>
-                </div>
-                <div className="flex items-end">
-                  <Button
-                    type="button"
-                    onClick={startPhysicalScan}
-                    disabled={isScanning}
-                    className="w-full h-9 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold gap-1.5"
-                  >
-                    <RefreshCw className={cn("h-4 w-4", isScanning && "animate-spin")} />
-                    {isScanning ? "در حال اسکن برگه قرارداد..." : "شروع عملیات اسکن فیزیکی"}
-                  </Button>
-                </div>
-              </div>
-
-              {isScanning && (
-                <div className="space-y-2 border p-6 rounded-2xl bg-slate-50 text-center">
-                  <span className="text-xs font-bold text-slate-600 block animate-pulse">در حال خواندن سند از فیدر اسکنر... لطفا برگه را خارج نکنید.</span>
-                  <div className="h-2.5 w-full bg-slate-200 rounded-full overflow-hidden">
-                    <div className="h-full bg-indigo-600 transition-all duration-300" style={{ width: `${scanProgress}%` }} />
-                  </div>
-                  <span className="text-[10px] text-muted-foreground font-mono">{scanProgress}%</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ۲. تب اسکن با دوربین */}
+          {/* ۱. تب اسکن با دوربین */}
           {scannerTab === "camera" && (
             <div className="space-y-4 text-center">
               {!cameraActive && !capturedImage && (

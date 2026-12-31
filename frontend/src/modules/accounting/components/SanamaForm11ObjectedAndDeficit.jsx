@@ -14,7 +14,7 @@ export const INITIAL_FORM_11_ROWS = [
   {
     id: "obj_1",
     creditType: "عمومی",
-    rowTitle: "اسناد واخواهی شده دیوان محاسبات کشور",
+    rowTitle: "",
     initialBalance: 0,
     transferredCreditConsumed: 0,
     sentToTreasury: 0,
@@ -26,7 +26,7 @@ export const INITIAL_FORM_11_ROWS = [
   {
     id: "obj_2",
     creditType: "عمومی",
-    rowTitle: "کسری ابواب جمعی جمعداران و کارپردازان (دارای مانده)",
+    rowTitle: "",
     initialBalance: 0,
     transferredCreditConsumed: 0,
     sentToTreasury: 0,
@@ -38,7 +38,7 @@ export const INITIAL_FORM_11_ROWS = [
   {
     id: "obj_3",
     creditType: "اختصاصی / تملک",
-    rowTitle: "کسری ابواب جمعی برداشتی و سنواتی",
+    rowTitle: "",
     initialBalance: 0,
     transferredCreditConsumed: 0,
     sentToTreasury: 0,

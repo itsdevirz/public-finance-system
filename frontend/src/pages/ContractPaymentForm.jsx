@@ -18,51 +18,11 @@ import { cn } from "@/lib/utils";
 
 const PAYMENT_METHODS = ["حواله بانکی", "چک", "نقدی"];
 
-const PAYMENT_ACCOUNTS = [
-  "بانک ملی - حساب جاری 1234567890",
-  "بانک ملت - حساب جاری 9876543210",
-  "بانک تجارت - حساب پشتیبان 55554444",
-];
-
-const DEDUCTION_TYPES = [
-  "مالیات بر ارزش افزوده",
-  "بیمه تأمین اجتماعی",
-  "حسن انجام کار",
-  "سپرده ضمانت",
-  "سایر کسورات",
-];
-
-const MOEIN_ACCOUNTS = [
-  "61001 - هزینه عملیاتی پیمانکاران",
-  "12002 - دارایی در جریان ساخت",
-  "61005 - پیش‌پرداخت سرمایه‌ای",
-  "11003 - علی‌الحساب جاری",
-];
-
-const DETAIL_ACCOUNTS = [
-  "400012 - تفصیلی طرف قرارداد (پیمانکار)",
-  "400015 - تفصیلی کارکنان طرح",
-  "400020 - تفصیلی ناظرین پروژه",
-];
-
-const BUDGET_LINES = [
-  "30201 - طرح احداث ساختمان اداری و محوطه‌سازی",
-  "30202 - طرح توسعه تأسیسات و ماشین‌آلات",
-  "30203 - طرح نگهداری و بهسازی ابنیه",
-];
-
-const FUNDING_SOURCES = [
-  "تملک دارایی‌های سرمایه‌ای (بودجه دولتی)",
-  "منابع داخلی موسسه",
-  "تسهیلات بانکی و مالی",
-  "سایر منابع اعتباری",
-];
-
 const INITIAL_FORM = {
   payment_number: "",
   payment_date: "",
   payment_method: "حواله بانکی",
-  payment_account: "بانک ملی - حساب جاری 1234567890",
+  payment_account: "",
   doc_number: "",
   remittance_number: "",
   status: "در انتظار تأیید",
@@ -77,11 +37,7 @@ const INITIAL_FORM = {
   progress_percent: 0,
   description: "",
 
-  deductions_list: [
-    { row_num: 1, deduction_type: "مالیات بر ارزش افزوده", calc_method: "درصدی", percent: 9, amount: 0, ceiling: "-", calculated_amount: 0 },
-    { row_num: 2, deduction_type: "بیمه تأمین اجتماعی", calc_method: "درصدی", percent: 5, amount: 0, ceiling: "-", calculated_amount: 0 },
-    { row_num: 3, deduction_type: "حسن انجام کار", calc_method: "درصدی", percent: 5, amount: 0, ceiling: "5000000000", calculated_amount: 0 },
-  ],
+  deductions_list: [],
   total_deductions: 0,
   payable_amount: 0,
   due_date: "",
@@ -95,10 +51,10 @@ const INITIAL_FORM = {
   send_to_accounting: false,
 
   // Financial Tab fields
-  accounting_moein_code: "61001 - هزینه عملیاتی پیمانکاران",
-  contractor_detail_code: "400012 - تفصیلی طرف قرارداد (پیمانکار)",
-  budget_line_code: "30201 - طرح احداث ساختمان اداری و محوطه‌سازی",
-  funding_source: "تملک دارایی‌های سرمایه‌ای (بودجه دولتی)",
+  accounting_moein_code: "",
+  contractor_detail_code: "",
+  budget_line_code: "",
+  funding_source: "",
   prepayment_amortization: 0,
   imprest_amortization: 0,
   other_additions: 0,
@@ -461,11 +417,6 @@ export default function ContractPaymentForm() {
   const handleNew = () => {
     setForm({
       ...INITIAL_FORM,
-      deductions_list: [
-        { row_num: 1, deduction_type: "مالیات بر ارزش افزوده", calc_method: "درصدی", percent: 9, amount: 0, ceiling: "-", calculated_amount: 0 },
-        { row_num: 2, deduction_type: "بیمه تأمین اجتماعی", calc_method: "درصدی", percent: 5, amount: 0, ceiling: "-", calculated_amount: 0 },
-        { row_num: 3, deduction_type: "حسن انجام کار", calc_method: "درصدی", percent: 5, amount: 0, ceiling: "5000000000", calculated_amount: 0 },
-      ],
       total_deductions: 0,
       payable_amount: 0,
     });
@@ -568,10 +519,10 @@ export default function ContractPaymentForm() {
       send_to_accounting: pay.send_to_accounting ?? false,
 
       // new fields with dynamic fallback
-      accounting_moein_code: pay.accounting_moein_code || "61001 - هزینه عملیاتی پیمانکاران",
-      contractor_detail_code: pay.contractor_detail_code || "400012 - تفصیلی طرف قرارداد (پیمانکار)",
-      budget_line_code: pay.budget_line_code || "30201 - طرح احداث ساختمان اداری و محوطه‌سازی",
-      funding_source: pay.funding_source || "تملک دارایی‌های سرمایه‌ای (بودجه دولتی)",
+      accounting_moein_code: pay.accounting_moein_code || "",
+      contractor_detail_code: pay.contractor_detail_code || "",
+      budget_line_code: pay.budget_line_code || "",
+      funding_source: pay.funding_source || "",
       prepayment_amortization: pay.prepayment_amortization || 0,
       imprest_amortization: pay.imprest_amortization || 0,
       other_additions: pay.other_additions || 0,
@@ -581,10 +532,7 @@ export default function ContractPaymentForm() {
       related_vouchers: pay.related_vouchers || (pay.voucher_number ? [
         { voucher_number: pay.voucher_number, voucher_date: pay.voucher_date || pay.payment_date, voucher_type: pay.voucher_type || "سند پرداخت", voucher_status: pay.voucher_status || "ثبت موقت", amount: pay.payable_amount || 0, description: pay.description || "بابت پرداخت صورت وضعیت" }
       ] : []),
-      history_logs: pay.history_logs || [
-        { row_num: 1, user: "امیر حسینی (کارشناس قرارداد)", date: pay.createdAt ? pay.createdAt.replace('T', ' ').substring(0, 16) : "1403/05/01 11:20", action: "ثبت اولیه و ارسال به مالی", comment: "صورت وضعیت بررسی شد." },
-        { row_num: 2, user: "زهرا موسوی (رئیس حسابداری)", date: pay.updatedAt ? pay.updatedAt.replace('T', ' ').substring(0, 16) : "1403/05/05 09:45", action: "تامین اعتبار و بررسی سرفصل‌ها", comment: "اعتبار طرح تامین گردید." }
-      ],
+      history_logs: pay.history_logs || [],
     });
     setShowSearchModal(false);
   };
@@ -827,9 +775,7 @@ export default function ContractPaymentForm() {
                       onChange={(e) => setForm((prev) => ({ ...prev, payment_account: e.target.value }))}
                       className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-right"
                     >
-                      {PAYMENT_ACCOUNTS.map((a) => (
-                        <option key={a} value={a}>{a}</option>
-                      ))}
+                      <option value="">انتخاب حساب پرداخت...</option>
                     </select>
                   </Field>
 
@@ -962,9 +908,6 @@ export default function ContractPaymentForm() {
                       {moeinAccounts.map((m) => (
                         <option key={m._id} value={`${m.code} - ${m.title}`}>{m.code} - {m.title}</option>
                       ))}
-                      {moeinAccounts.length === 0 && MOEIN_ACCOUNTS.map((m) => (
-                        <option key={m} value={m}>{m}</option>
-                      ))}
                     </select>
                   </Field>
 
@@ -974,9 +917,7 @@ export default function ContractPaymentForm() {
                       onChange={(e) => setForm((prev) => ({ ...prev, contractor_detail_code: e.target.value }))}
                       className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-right"
                     >
-                      {DETAIL_ACCOUNTS.map((d) => (
-                        <option key={d} value={d}>{d}</option>
-                      ))}
+                      <option value="">انتخاب تفصیلی...</option>
                     </select>
                   </Field>
 
@@ -986,9 +927,7 @@ export default function ContractPaymentForm() {
                       onChange={(e) => setForm((prev) => ({ ...prev, budget_line_code: e.target.value }))}
                       className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-right"
                     >
-                      {BUDGET_LINES.map((b) => (
-                        <option key={b} value={b}>{b}</option>
-                      ))}
+                      <option value="">انتخاب ردیف بودجه...</option>
                     </select>
                   </Field>
 
@@ -998,9 +937,7 @@ export default function ContractPaymentForm() {
                       onChange={(e) => setForm((prev) => ({ ...prev, funding_source: e.target.value }))}
                       className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-right"
                     >
-                      {FUNDING_SOURCES.map((f) => (
-                        <option key={f} value={f}>{f}</option>
-                      ))}
+                      <option value="">انتخاب منبع تأمین اعتبار...</option>
                     </select>
                   </Field>
 
@@ -1143,9 +1080,6 @@ export default function ContractPaymentForm() {
                                   <option value="">انتخاب کسورات...</option>
                                   {deductionTypes.map((t) => (
                                     <option key={t._id} value={t.title}>{t.title}</option>
-                                  ))}
-                                  {deductionTypes.length === 0 && DEDUCTION_TYPES.map((t) => (
-                                    <option key={t} value={t}>{t}</option>
                                   ))}
                                 </select>
                               </TableCell>

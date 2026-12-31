@@ -14,8 +14,8 @@ import { formatPersianAmount, toPersianDigits, PersianAmountInput } from "../pag
 export const INITIAL_FORM_8_ROWS = [
   {
     id: "res_1",
-    classificationCode: "110101",
-    resourceTitle: "درآمد عمومی - منابع حاصل از عمومی و مالیات",
+    classificationCode: "",
+    resourceTitle: "",
     sourceLocation: "ملی",
     expectedAmount: 0,
     receivedAmount: 0,
@@ -23,8 +23,8 @@ export const INITIAL_FORM_8_ROWS = [
   },
   {
     id: "res_2",
-    classificationCode: "140101",
-    resourceTitle: "درآمد اختصاصی - فروش کالاها و خدمات دستگاه",
+    classificationCode: "",
+    resourceTitle: "",
     sourceLocation: "استانی",
     expectedAmount: 0,
     receivedAmount: 0,
@@ -32,8 +32,8 @@ export const INITIAL_FORM_8_ROWS = [
   },
   {
     id: "res_3",
-    classificationCode: "310601",
-    resourceTitle: "واگذاری دارایی‌های مالی و سرمایه‌ای",
+    classificationCode: "",
+    resourceTitle: "",
     sourceLocation: "ملی",
     expectedAmount: 0,
     receivedAmount: 0,

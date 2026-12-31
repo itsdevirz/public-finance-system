@@ -1163,7 +1163,7 @@ export default function ManualDocument() {
   const [showNewModal, setShowNewModal] = useState(false);
   const [showCloseAccountModal, setShowCloseAccountModal] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
-  const [remittanceNo, setRemittanceNo] = useState(() => Math.floor(100000 + Math.random() * 900000).toString());
+  const [remittanceNo, setRemittanceNo] = useState("");
 
   // پرینت اختصاصی و استاندارد بدون صفحه سفید و با حفظ چیدمان کامل
   const handlePrintVoucherDocument = useCallback(() => {
@@ -2314,7 +2314,7 @@ export default function ManualDocument() {
         {selectedDepartment && (
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-500/10 border border-teal-500/20 text-teal-700 dark:text-teal-300 text-xs font-bold self-start sm:self-center shadow-xs">
             <Building2 className="h-4 w-4 text-teal-600 dark:text-teal-400" />
-            <span>اداره: {selectedDepartment.name} ({selectedDepartment.code})</span>
+            <span>اداره: {selectedDepartment?.name || "—"} ({selectedDepartment?.code || "—"})</span>
           </div>
         )}
       </div>
@@ -2998,8 +2998,14 @@ export default function ManualDocument() {
                   size="sm"
                   className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
                   onClick={() => {
-                    setHeader(prev => ({ ...prev, status: "پرداخت و دریافت" }));
-                    setMessage({ type: "success", text: `حواله شماره ${remittanceNo} با موفقیت صادر گردید و وضعیت سند تغییر یافت.` });
+                    // 🌟 صدور حواله فقط با ثبت واقعی در سامانه معنا دارد؛ هیچ موفقیت ساختگی نمایش داده نمی‌شود.
+                    if (!docId) {
+                      setMessage({ type: "error", text: "ابتدا سند را ذخیره کنید؛ صدور حواله برای سند ذخیره‌نشده انجام نمی‌شود." });
+                    } else if (!String(remittanceNo).trim()) {
+                      setMessage({ type: "error", text: "شماره حواله را وارد کنید." });
+                    } else {
+                      setMessage({ type: "error", text: "صدور حواله پرداختی به سرویس واقعی پرداخت متصل نیست و هیچ تغییری ثبت نشد." });
+                    }
                     setShowRemittanceModal(false);
                   }}
                 >
@@ -3158,8 +3164,8 @@ export default function ManualDocument() {
                   if (diff !== 0) {
                     setMessage({ type: "error", text: "بستن حساب نیازمند تراز کامل سند است." });
                   } else {
-                    setHeader(prev => ({ ...prev, status: "حسابداری" }));
-                    setMessage({ type: "success", text: "عملیات بستن حساب با موفقیت به پایان رسید." });
+                    // 🌟 بستن حساب فقط با ثبت واقعی در سامانه انجام می‌شود؛ هیچ موفقیت ساختگی نمایش داده نمی‌شود.
+                    setMessage({ type: "error", text: "بستن حساب به سرویس واقعی بستن دوره متصل نیست و هیچ تغییری ثبت نشد." });
                   }
                   setShowCloseAccountModal(false);
                 }}

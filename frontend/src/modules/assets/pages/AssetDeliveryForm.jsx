@@ -15,7 +15,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { PersianDatePicker } from "@/components/ui/persian-date-picker";
 
 // ─── لیست تحویل‌ها ────────────────────────────────────────────────────────────
-const SAMPLE_DATA = [];
+const INITIAL_ROWS = [];
 
 const STATUS_OPTIONS = [
   { value: "delivered", label: "تحویل داده شده" },
@@ -52,7 +52,7 @@ function Field({ label, required, children, col }) {
 export default function AssetDeliveryForm() {
   const { assets } = useAssets();
   const [form, setForm]         = useState(INITIAL_FORM);
-  const [list, setList]         = useState(SAMPLE_DATA);
+  const [list, setList]         = useState(INITIAL_ROWS);
   const [selected, setSelected] = useState(null);
   const [search, setSearch]     = useState("");
   const [filterStatus, setFilterStatus] = useState("");

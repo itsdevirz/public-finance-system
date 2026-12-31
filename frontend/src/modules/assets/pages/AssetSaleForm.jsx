@@ -36,7 +36,7 @@ const STATUS_STYLE = {
 };
 
 // ─── لیست فروش اموال ─────────────────────────────────────────────────────────
-const SAMPLE_DATA = [];
+const INITIAL_ROWS = [];
 
 const INITIAL_FORM = {
   assetCode: "", assetTitle: "", assetGroup: "", assetBrand: "", assetModel: "",
@@ -73,7 +73,7 @@ function Field({ label, required, children, col }) {
 export default function AssetSaleForm() {
   const { assets } = useAssets();
   const [form, setForm]         = useState(INITIAL_FORM);
-  const [list, setList]         = useState(SAMPLE_DATA);
+  const [list, setList]         = useState(INITIAL_ROWS);
   const [selected, setSelected] = useState(null);
   const [search, setSearch]     = useState("");
   const [saved, setSaved]       = useState(false);

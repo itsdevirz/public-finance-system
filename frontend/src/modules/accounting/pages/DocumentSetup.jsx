@@ -78,7 +78,7 @@ export default function DocumentSetup() {
         fiscalYear: "1405",
         docType: "روزنامه",
         numberingTemplate: "auto",
-        lastDocNo: "125",
+        lastDocNo: "0",
         prefix: "1405-",
         length: 6,
         defaultDate: "today"
@@ -150,21 +150,19 @@ export default function DocumentSetup() {
     docNo: `${settings.general.prefix}${String(Number(settings.general.lastDocNo) + 1).padStart(settings.general.length, "0")}`,
     docDate: today,
     docType: settings.general.docType,
-    branch: "شعبه مرکزی تهران",
-    orgUnit: "امور مالی ستاد",
-    desc: "ثبت سند تعدیلات پایان دوره مالی",
+    branch: "",
+    orgUnit: "",
+    desc: "",
     status: "موقت"
   });
 
+  // ردیف‌های سند از ابتدا خالی هستند؛ هیچ ردیف نمونه‌ای از پیش پر نمی‌شود.
   const [docLines, setDocLines] = useState([
-    { id: 1, group: "1", account: "110", subAccount: "11001", costCenter: "بخش اداری", project: "طرح فناوری اطلاعات", debit: "15,000,000", credit: "", desc: "واریز تنخواه گردان بخش مالی" },
-    { id: 2, group: "2", account: "210", subAccount: "21005", costCenter: "امور کارکنان", project: "طرح فناوری اطلاعات", debit: "", credit: "15,000,000", desc: "پرداخت بابت مساعده" }
+    { id: 1, group: "", account: "", subAccount: "", costCenter: "", project: "", debit: "", credit: "", desc: "" }
   ]);
 
-  const [attachments, setAttachments] = useState([
-    { id: 1, name: "invoice_1092.pdf", size: "1.4 MB", type: "pdf" },
-    { id: 2, name: "signed_contract.jpg", size: "850 KB", type: "image" }
-  ]);
+  // پیوست‌ها فقط از بارگذاری واقعی فایل پر می‌شوند.
+  const [attachments, setAttachments] = useState([]);
 
   const totalDebit = useMemo(() => docLines.reduce((sum, line) => sum + parseNumber(line.debit), 0), [docLines]);
   const totalCredit = useMemo(() => docLines.reduce((sum, line) => sum + parseNumber(line.credit), 0), [docLines]);
@@ -284,98 +282,23 @@ export default function DocumentSetup() {
   const [generatedDocNo, setGeneratedDocNo] = useState("");
 
   const handleRunCalculation = () => {
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      setIsCalculated(true);
-      if (calcForm.opType === "payroll") {
-        setCalcResults([
-          { id: 1, detail: "امیرحسین باقری (مدیریت فناوری)", baseVal: "۴۵,۰۰۰,۰۰۰", rate: "۷٪ بیمه", resultVal: "۳,۱۵۰,۰۰۰", type: "کسور بیمه سهم کارمند" },
-          { id: 2, detail: "زهرا منصوری (بخش حسابداری)", baseVal: "۳۸,۰۰۰,۰۰۰", rate: "۱۰٪ مالیات", resultVal: "۳,۸۰۰,۰۰۰", type: "مالیات حقوق متعلقه" },
-          { id: 3, detail: "سعید عباسی (خدمات پشتیبانی)", baseVal: "۲۸,۰۰۰,۰۰۰", rate: "حقوق پایه", resultVal: "۲۸,۰۰۰,۰۰۰", type: "حقوق ناخالص پرداختنی" }
-        ]);
-        setCalcErrors([
-          { type: "info", text: "محاسبه حقوق و مزایا بر اساس ۳ نفر پرسنل فعال انجام شد." },
-          { type: "warning", text: "اطلاعات مالیاتی کدملی شماره ۰۰۱۸۸۳۲۷۶۱ در سیستم بیمه ناقص است، اما محاسبه انجام شد." }
-        ]);
-      } else if (calcForm.opType === "depreciation") {
-        setCalcResults([
-          { id: 1, detail: "خودرو سواری پژو پارس (پلاک ۴۴ب۸۸)", baseVal: "۸۰۰,۰۰۰,۰۰۰", rate: "۲۰٪ نزولی", resultVal: "۱۳,۳۳۳,۳۳۳", type: "هزینه استهلاک وسایط نقلیه" },
-          { id: 2, detail: "ساختمان مرکزی اداری", baseVal: "۷,۵۰۰,۰۰۰,۰۰۰", rate: "۵٪ مستقیم", resultVal: "۳۱,۲۵۰,۰۰۰", type: "هزینه استهلاک ساختمان" },
-          { id: 3, detail: "تجهیزات رایانه‌ای واحد مالی", baseVal: "۱۲۰,۰۰۰,۰۰۰", rate: "۳۳٪ مستقیم", resultVal: "۳,۳۰۰,۰۰۰", type: "هزینه استهلاک نرم‌افزار و رایانه" }
-        ]);
-        setCalcErrors([
-          { type: "info", text: "استهلاک کل دارایی‌های ثابت مشهود شعبه مرکزی محاسبه شد." }
-        ]);
-      } else if (calcForm.opType === "tax") {
-        setCalcResults([
-          { id: 1, detail: "درآمدهای مشمول مالیات تیرماه", baseVal: "۱,۲۰۰,۰۰۰,۰۰۰", rate: "۹٪ ارزش افزوده", resultVal: "۱۰۸,۰۰۰,۰۰۰", type: "مالیات و عوارض ارزش افزوده فروش" }
-        ]);
-        setCalcErrors([
-          { type: "info", text: "مالیات بر ارزش افزوده فروش با موفقیت استخراج شد." }
-        ]);
-      } else {
-        setCalcResults([
-          { id: 1, detail: "موجودی ارزی صندوق دلاری", baseVal: "۵۰,۰۰۰ $", rate: "۵۲۰,۰۰۰ نرخ تسعیر", resultVal: "۱,۰۰۰,۰۰۰,۰۰۰", type: "سود حاصل از تسعیر ارز" }
-        ]);
-        setCalcErrors([
-          { type: "info", text: "نرخ تسعیر ارز بانک مرکزی در تاریخ اجرا اعمال گردید." }
-        ]);
-      }
-    }, 800);
+    // 🌟 محاسبهٔ خودکار فقط از سرویس واقعی محاسبات انجام می‌شود.
+    // پیش‌تر این بخش چند ردیف حقوق/استهلاک/مالیات ساختگی تولید می‌کرد؛ اکنون هیچ دادهٔ ساختگی ساخته نمی‌شود.
+    setIsCalculated(false);
+    setCalcResults([]);
+    setCalcErrors([]);
+    setMessage({
+      type: "error",
+      text: "محاسبهٔ خودکار به سرویس واقعی محاسبات متصل نیست. لطفاً محاسبات را از ماژول مربوطه (حقوق و دستمزد یا استهلاک اموال) اجرا کنید تا نتایج واقعی ثبت شود."
+    });
   };
 
   const handleGenerateCalcDoc = async () => {
-    setLoading(true);
-    try {
-      // Form generated lines based on calculation results
-      let lines = [];
-      if (calcForm.opType === "payroll") {
-        lines = [
-          { account_code: "21005", debit: 0, credit: 28000000, description: "حقوق و مزایای پرداختنی پرسنل" },
-          { account_code: "24001", debit: 0, credit: 3150000, description: "بیمه پرداختنی سهم کارمند" },
-          { account_code: "24004", debit: 0, credit: 3800000, description: "مالیات حقوق پرداختنی" },
-          { account_code: "11001", debit: 34950000, credit: 0, description: "هزینه حقوق و دستمزد ناخالص" }
-        ];
-      } else if (calcForm.opType === "depreciation") {
-        lines = [
-          { account_code: "15040", debit: 0, credit: 47883333, description: "استهلاک انباشته دارایی‌های ثابت" },
-          { account_code: "11021", debit: 47883333, credit: 0, description: "هزینه استهلاک دارایی‌های ثابت مشهود" }
-        ];
-      } else {
-        lines = [
-          { account_code: "11001", debit: 10000000, credit: 0, description: "حساب معادل سود و زیان تسعیر" },
-          { account_code: "11019", debit: 0, credit: 10000000, description: "سود حاصل از تسعیر موجودی ارزی" }
-        ];
-      }
-
-      const payload = {
-        document_type: "GENERAL_PAYMENT",
-        fiscal_year: Number(settings.general.fiscalYear),
-        status: "DRAFT",
-        document_date: calcForm.execDate,
-        description: `صدور سند خودکار حاصل از محاسبات ${
-          calcForm.opType === "payroll" ? "حقوق و دستمزد" :
-          calcForm.opType === "depreciation" ? "استهلاک دارایی‌ها" :
-          calcForm.opType === "tax" ? "مالیات" : "تسعیر ارز"
-        } دوره ${calcForm.period === "monthly" ? "ماهانه" : calcForm.period === "quarterly" ? "فصلی" : "سالانه"}`,
-        lines: lines
-      };
-
-      const res = await api.post("/api/documents", payload);
-      if (res.data?.success || res.status === 201) {
-        setGeneratedDocNo(res.data.data?.document_number || `DOC-CALC-${Date.now()}`);
-        setMessage({
-          type: "success",
-          text: `سند حسابداری با موفقیت به شماره ${res.data.data?.document_number} صادر گردید.`
-        });
-      }
-    } catch (err) {
-      console.error(err);
-      setMessage({ type: "error", text: "خطا در برقراری ارتباط با پایگاه داده جهت صدور سند محاسباتی." });
-    } finally {
-      setLoading(false);
-    }
+    // 🌟 صدور سند از اعداد ساختگی ممنوع است؛ سند فقط بر پایهٔ محاسبات واقعی ثبت‌شده صادر می‌شود.
+    setMessage({
+      type: "error",
+      text: "صدور سند از محاسبات انجام‌نشده امکان‌پذیر نیست. ابتدا محاسبات واقعی را در ماژول مربوطه ثبت کنید."
+    });
   };
 
   return (
@@ -1206,7 +1129,7 @@ export default function DocumentSetup() {
                       </div>
                       <div className="text-xs">
                         <div className="font-bold text-foreground">تنظیم‌کننده سند (کاربر فعلی)</div>
-                        <div className="text-muted-foreground mt-0.5 font-medium">سند ثبت موقت شد — امیرحسین باقری - امروز</div>
+                        <div className="text-muted-foreground mt-0.5 font-medium">وضعیت ثبت سند بر اساس گردش کار واقعی سامانه نمایش داده می‌شود.</div>
                       </div>
                     </div>
 

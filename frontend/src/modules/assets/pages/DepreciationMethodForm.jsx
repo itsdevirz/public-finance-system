@@ -29,7 +29,7 @@ const CALC_COLORS = {
 };
 
 // ─── روش‌های استهلاک ────────────────────────────────────────────────────────
-const SAMPLE_DATA = [];
+const INITIAL_ROWS = [];
 
 const INITIAL_FORM = {
   code: "", title: "",
@@ -55,7 +55,7 @@ function Field({ label, required, children, col }) {
 
 export default function DepreciationMethodForm() {
   const [form, setForm]         = useState(INITIAL_FORM);
-  const [list, setList]         = useState(SAMPLE_DATA);
+  const [list, setList]         = useState(INITIAL_ROWS);
   const [selected, setSelected] = useState(null);
   const [search, setSearch]     = useState("");
   const [saved, setSaved]       = useState(false);

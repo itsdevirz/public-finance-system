@@ -14,8 +14,8 @@ import { formatPersianAmount, toPersianDigits, PersianAmountInput } from "../pag
 export const DEFAULT_PROGRAM_ROWS = [
   {
     id: "prog_1",
-    programTitle: "برنامه راهبری و برنامه‌ریزی امور عمومی دستگاه",
-    programCode: "1304001001",
+    programTitle: "",
+    programCode: "",
     creditType: "مصوب",
     notifier: "-",
     initialBudget: 0,
@@ -33,10 +33,10 @@ export const DEFAULT_PROGRAM_ROWS = [
   },
   {
     id: "prog_2",
-    programTitle: "برنامه ارائه خدمات تخصصی و خدمات عمومی سالانه",
-    programCode: "1304001002",
+    programTitle: "",
+    programCode: "",
     creditType: "ابلاغی",
-    notifier: "109000 - سازمان برنامه و بودجه کشور",
+    notifier: "",
     initialBudget: 0,
     increase: 0,
     decrease: 0,
@@ -118,10 +118,10 @@ export default function SanamaForm1ProgramExpense({
     if (programRows.length === 0 && (m91001 > 0 || m93001 > 0 || mReceived > 0 || m99001 > 0)) {
       const autoRow = {
         id: `auto_moein_${Date.now()}`,
-        programTitle: "برنامه عملکرد هزینه‌ای عمومی (استخراج اتوماتیک از تراز معین)",
-        programCode: "1304001001",
+        programTitle: "",
+        programCode: "",
         creditType: "مصوب",
-        notifier: "خزانه‌داری کل کشور",
+        notifier: "",
         initialBudget: m91001,
         increase: 0,
         decrease: 0,

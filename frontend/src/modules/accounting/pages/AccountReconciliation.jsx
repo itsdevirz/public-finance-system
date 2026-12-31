@@ -143,7 +143,8 @@ export default function AccountReconciliation() {
     setBankItems(newBank);
     setSelectedLedgerIds([]);
     setSelectedBankIds([]);
-    setAlertMsg({ type: "success", text: "اقلام انتخابی با موفقیت تطبیق داده شدند." });
+    // 🌟 سرویس واقعی تطبیق دستی در سامانه وجود ندارد؛ بنابراین نتیجه فقط موقت است و صادقانه اعلام می‌شود.
+    setAlertMsg({ type: "info", text: "تطبیق دستی به‌صورت موقت روی همین صفحه اعمال شد؛ این نتیجه در پایگاه داده ذخیره نمی‌شود و پس از بازخوانی صفحه از بین می‌رود." });
   };
 
   // رفع تطبیق اقلام
@@ -164,7 +165,8 @@ export default function AccountReconciliation() {
     setBankItems(newBank);
     setSelectedLedgerIds([]);
     setSelectedBankIds([]);
-    setAlertMsg({ type: "success", text: "تطبیق اقلام انتخابی با موفقیت لغو شد." });
+    // 🌟 رفع تطبیق فقط موقت است (سرویس واقعی ثبت آن وجود ندارد).
+    setAlertMsg({ type: "info", text: "رفع تطبیق به‌صورت موقت روی همین صفحه اعمال شد و در پایگاه داده ذخیره نمی‌شود." });
   };
 
   // صدور صورت مغایرت بانکی (۴ بخشی)

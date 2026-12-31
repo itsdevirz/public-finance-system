@@ -68,7 +68,7 @@ export default function WarehouseDashboard() {
             storeCode: rec.warehouseId || "—",
             price: it.unitPrice || 0,
             date: rec.receiptDate || rec.date || "—",
-            supplier: rec.supplierName || "تامین‌کننده",
+            supplier: rec.supplierName || "",
             type: "receipt"
           });
         });
@@ -82,7 +82,7 @@ export default function WarehouseDashboard() {
           storeCode: rec.storeCode || "—",
           price: rec.price || 0,
           date: rec.date || "—",
-          supplier: rec.supplier || "تامین‌کننده",
+          supplier: rec.supplier || "",
           type: "receipt"
         });
       }
@@ -103,7 +103,7 @@ export default function WarehouseDashboard() {
             qty: Number(it.quantity || 0),
             storeCode: iss.warehouseId || "—",
             date: iss.issueDate || iss.date || "—",
-            recipient: iss.recipient || "واحد مصرف",
+            recipient: iss.recipient || "",
             type: "issue"
           });
         });
@@ -116,7 +116,7 @@ export default function WarehouseDashboard() {
           qty: Number(iss.quantity || 0),
           storeCode: iss.storeCode || "—",
           date: iss.date || "—",
-          recipient: iss.recipient || "واحد مصرف",
+          recipient: iss.recipient || "",
           type: "issue"
         });
       }
@@ -302,10 +302,6 @@ export default function WarehouseDashboard() {
     allTx.sort((a, b) => b.date.localeCompare(a.date));
     
     const uniqueDates = Array.from(new Set(allTx.map(t => t.date).filter(d => d !== "—"))).slice(0, 6).reverse();
-    
-    if (uniqueDates.length === 0) {
-      uniqueDates.push("شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه");
-    }
 
     const dateMap = {};
     uniqueDates.forEach(date => {

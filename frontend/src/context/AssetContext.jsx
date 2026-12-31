@@ -110,8 +110,7 @@ export function AssetProvider({ children }) {
 
   async function addAsset(asset) {
     try {
-      const payload = { ...asset, id: asset.id || Date.now() };
-      const res = await api.post("/api/inventory/assets", payload);
+      const res = await api.post("/api/inventory/assets", asset);
       if (res.data?.success) {
         setAssets((prev) => [...prev, res.data.data]);
         return res.data.data;

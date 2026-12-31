@@ -8,7 +8,7 @@ export function FiscalYearProvider({ children }) {
   const { user } = useAuth();
   const [fiscalYears, setFiscalYears] = useState([]);
   const [selectedFiscalYear, setSelectedFiscalYearState] = useState(() => {
-    return localStorage.getItem("activeFiscalYear") || "1405";
+    return localStorage.getItem("activeFiscalYear") || null;
   });
   const [loading, setLoading] = useState(true);
 
@@ -72,8 +72,8 @@ export function useFiscalYear() {
   const ctx = useContext(FiscalYearContext);
   if (!ctx) {
     return {
-      fiscalYears: [{ year: 1405, title: "سال مالی ۱۴۰۵" }, { year: 1404, title: "سال مالی ۱۴۰۴" }],
-      selectedFiscalYear: localStorage.getItem("activeFiscalYear") || "1405",
+      fiscalYears: [],
+      selectedFiscalYear: localStorage.getItem("activeFiscalYear") || null,
       setSelectedFiscalYear: (y) => localStorage.setItem("activeFiscalYear", String(y)),
       refreshFiscalYears: () => {},
       loading: false

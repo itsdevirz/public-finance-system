@@ -296,7 +296,7 @@ export async function logAuditEvent(params: AuditLogParams): Promise<void> {
     userId: params.userId ? (typeof params.userId === "string" ? params.userId : params.userId.toHexString()) : "SYSTEM",
     username: params.username || "anonymous",
     userFullName: params.userFullName || params.username || "ناشناس",
-    userRole: params.userRole || "سیستم",
+    userRole: params.userRole || "نامشخص",
     action: params.action,
     eventType: params.eventType || params.action,
     resource: params.resource,

@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { PersianDatePicker } from "@/components/ui/persian-date-picker";
 import { useInventory } from "@/context/InventoryContext";
+import { useAssets } from "@/context/AssetContext";
 import { cn } from "@/lib/utils";
 
 const ISSUE_REASONS = [
@@ -24,33 +25,6 @@ const STATUS_STYLE = {
   confirmed: { badge: "bg-emerald-100 text-emerald-700 border-emerald-200", icon: CheckCircle2 }
 };
 
-const EMPLOYEES = [
-  { value: "سعید کریمی (واحد امور اداری)", label: "سعید کریمی (واحد امور اداری)" },
-  { value: "مریم احمدی (واحد فناوری اطلاعات)", label: "مریم احمدی (واحد فناوری اطلاعات)" },
-  { value: "حمید علوی (بخش حسابداری)", label: "حمید علوی (بخش حسابداری)" },
-  { value: "امیر قاسمی (واحد پشتیبانی)", label: "امیر قاسمی (واحد پشتیبانی)" }
-];
-
-const ORG_UNITS = [
-  { value: "امور اداری", label: "امور اداری" },
-  { value: "فناوری اطلاعات", label: "فناوری اطلاعات" },
-  { value: "حسابداری", label: "حسابداری" },
-  { value: "پشتیبانی", label: "پشتیبانی" }
-];
-
-const COST_CENTERS = [
-  { value: "ستاد مرکزی", label: "ستاد مرکزی" },
-  { value: "دفتر غرب", label: "دفتر غرب" },
-  { value: "دفتر شرق", label: "دفتر شرق" }
-];
-
-const LOCATIONS = [
-  { value: "اتاق اداری - طبقه ۱", label: "اتاق اداری - طبقه ۱" },
-  { value: "بخش مالی - طبقه ۲", label: "بخش مالی - طبقه ۲" },
-  { value: "اتاق سرور - طبقه ۳", label: "اتاق سرور - طبقه ۳" },
-  { value: "انبار مصرفی - همکف", label: "انبار مصرفی - همکف" }
-];
-
 const INITIAL_ITEM = {
   assetCode: "",
   assetName: "",
@@ -58,7 +32,7 @@ const INITIAL_ITEM = {
   quantityRequested: "",
   quantityApproved: "",
   serialNo: "",
-  consumptionLocation: "اتاق اداری - طبقه ۱"
+  consumptionLocation: ""
 };
 
 const INITIAL_FORM = {
@@ -84,6 +58,18 @@ export default function AssetWarehouseIssue() {
     deleteIssue,
     getSingleItemBalance
   } = useInventory();
+
+  const { employees, locations } = useAssets();
+
+  // گزینه‌های واقعی پرسنل و محل مصرف از داده‌های سرور
+  const employeeOptions = employees
+    .map(e => e.name || [e.firstName, e.lastName].filter(Boolean).join(" "))
+    .filter(Boolean)
+    .map(name => ({ value: name, label: name }));
+  const locationOptions = locations
+    .map(l => l.name)
+    .filter(Boolean)
+    .map(name => ({ value: name, label: name }));
 
   const [form, setForm] = useState(INITIAL_FORM);
   const [selectedIssueId, setSelectedIssueId] = useState(null);
@@ -329,7 +315,7 @@ export default function AssetWarehouseIssue() {
                   <SearchableSelect
                     value={form.receiverName}
                     onChange={(val) => setForm({ ...form, receiverName: val })}
-                    options={EMPLOYEES}
+                    options={employeeOptions}
                     disabled={form.status === "confirmed"}
                     placeholder="انتخاب پرسنل تحویل‌گیرنده"
                   />
@@ -340,7 +326,7 @@ export default function AssetWarehouseIssue() {
                   <SearchableSelect
                     value={form.orgUnit}
                     onChange={(val) => setForm({ ...form, orgUnit: val })}
-                    options={ORG_UNITS}
+                    options={[]}
                     disabled={form.status === "confirmed"}
                   />
                 </div>
@@ -350,7 +336,7 @@ export default function AssetWarehouseIssue() {
                   <SearchableSelect
                     value={form.costCenter}
                     onChange={(val) => setForm({ ...form, costCenter: val })}
-                    options={COST_CENTERS}
+                    options={[]}
                     disabled={form.status === "confirmed"}
                   />
                 </div>
@@ -441,7 +427,7 @@ export default function AssetWarehouseIssue() {
                     <SearchableSelect
                       value={currentItem.consumptionLocation}
                       onChange={(val) => setCurrentItem({ ...currentItem, consumptionLocation: val })}
-                      options={LOCATIONS}
+                      options={locationOptions}
                     />
                   </div>
 

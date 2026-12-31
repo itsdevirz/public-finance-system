@@ -79,27 +79,20 @@ export default function CreditCardModule() {
     fetchData();
   }, []);
 
-  // برنامه انتخابی
-  const selectedAgr = agreements.find((a) => getIdStr(a._id) === String(selectedAgrId)) || agreements[0] || {
-    _id: "demo",
-    title: "برنامه نمونه بودجه عمومی",
-    agreement_number: "۱۲۳۴",
-    fiscal_year: "۱۴۰۵",
-    program_code: "۱۰",
-    activity_code: "۲۰",
-    chapter_code: "۰۲",
-    article_code: "۰۵",
-    total_amount: 120000000000
-  };
+  // برنامهٔ انتخابی: فقط از دادهٔ واقعی بارگذاری‌شده. در نبود موافقت‌نامه هیچ ردیف نمونه‌ای ساخته نمی‌شود.
+  const selectedAgr = agreements.find((a) => getIdStr(a._id) === String(selectedAgrId)) || agreements[0] || {};
 
   const agrIdStr = getIdStr(selectedAgr?._id);
   const agrNum = String(selectedAgr?.agreement_number || "").trim();
   const agrProgCode = String(selectedAgr?.program_code || "").trim();
+  const hasRealAgreement = !!selectedAgr?._id;
 
-  // کد معین بودجه‌ای مرتبط با این ردیف
-  const linkedMoein = selectedAgr.moein_code
-    ? getMoeinByCode(selectedAgr.moein_code)
-    : deriveMoeinFromChapterAndArticle(selectedAgr.chapter_code || "02", selectedAgr.article_code || "05", selectedAgr.program_code || "10");
+  // کد معین بودجه‌ای مرتبط با این ردیف (فقط برای موافقت‌نامهٔ واقعی محاسبه می‌شود)
+  const linkedMoein = !hasRealAgreement
+    ? null
+    : (selectedAgr.moein_code
+        ? getMoeinByCode(selectedAgr.moein_code)
+        : deriveMoeinFromChapterAndArticle(selectedAgr.chapter_code || "", selectedAgr.article_code || "", selectedAgr.program_code || ""));
 
   // مبالغ تجمعی مربوط به این ردیف
   const matchedAmendments = amendments.filter((amd) => {
@@ -161,35 +154,8 @@ export default function CreditCardModule() {
     return false;
   });
 
-  // نمونه تعهدات پویا در صورت نداشتن داده اولیه
-  const sampleObligationsForDemo = (selectedAgr._id === "demo" || (obligations.length === 0 && selectedAgr))
-    ? [
-        {
-          _id: `demo-obl-1-${agrIdStr || '101'}`,
-          obligation_number: `OBL-1405-${selectedAgr.program_code || '98'}01`,
-          obligation_date: "۱۴۰۵/۰۳/۱۵",
-          beneficiary_name: "شرکت پیمانکاری توسعه مالی و زیرساخت",
-          contract_number: "CNT-1405-882",
-          amount: Math.round((Number(selectedAgr.total_amount) || 120000000000) * 0.15),
-          released_amount: 0,
-          status: "active",
-          description: `تعهد قطعی پیمان اجرای امور تخصصی برنامه ${selectedAgr.title}`
-        },
-        {
-          _id: `demo-obl-2-${agrIdStr || '101'}`,
-          obligation_number: `OBL-1405-${selectedAgr.program_code || '98'}02`,
-          obligation_date: "۱۴۰۵/۰۴/۲۰",
-          beneficiary_name: "موسسه خدمات مهندسی و نوسازی",
-          contract_number: "CNT-1405-914",
-          amount: Math.round((Number(selectedAgr.total_amount) || 120000000000) * 0.08),
-          released_amount: 0,
-          status: "active",
-          description: `تعهد خدمات پشتیبانی فنی و نگهداری`
-        }
-      ]
-    : [];
-
-  const matchedObligations = matchedObligationsRaw.length > 0 ? matchedObligationsRaw : sampleObligationsForDemo;
+  // هیچ تعهد نمونه‌ای ساخته نمی‌شود؛ فقط تعهدات واقعیِ ثبت‌شده نمایش داده می‌شوند.
+  const matchedObligations = matchedObligationsRaw;
   const matchedRealizations = realizations.filter((rlz) => matchedObligations.some((o) => String(o._id) === String(rlz.obligation_id)));
   const matchedRemittances = remittances.filter((rem) => (rem.status === "paid" || rem.status === "issued") && (matchedObligations.some((o) => String(o._id) === String(rem.obligation_id)) || String(rem.agreement_id) === agrIdStr));
   const matchedPayments = remittances.filter((rem) => rem.status === "paid" && (matchedObligations.some((o) => String(o._id) === String(rem.obligation_id)) || String(rem.agreement_id) === agrIdStr));
@@ -221,68 +187,6 @@ export default function CreditCardModule() {
   );
 
   // ۱. ساخت اسناد حسابداری رویدادهای مالی این ردیف (افتتاحیه بودجه، اصلاحیه، تخصیص، تعهد، پرداخت)
-  const creditBudgetDocuments = [];
-
-  if (valApproved > 0) {
-    creditBudgetDocuments.push({
-      id: `DOC-BUD-${agrIdStr}`,
-      document_number: `DOC-BUD-${selectedAgr.agreement_number || selectedAgr.program_code || '101'}`,
-      date: selectedAgr.created_at ? new Date(selectedAgr.created_at).toLocaleDateString("fa-IR") : "۱۴۰۵/۰۱/۰۱",
-      description: `سند افتتاحیه ثبت بودجه مصوب سالانه - برنامه ${selectedAgr.program_code || ''} (${selectedAgr.title})`,
-      total_amount: valApproved,
-      type_label: "بودجه مصوب",
-      badge_color: "bg-emerald-50 text-emerald-700 border-emerald-200"
-    });
-  }
-
-  matchedAmendments.forEach((amd, idx) => {
-    creditBudgetDocuments.push({
-      id: `DOC-AMD-${amd._id || idx}`,
-      document_number: `DOC-AMD-${idx + 101}`,
-      date: amd.created_at ? new Date(amd.created_at).toLocaleDateString("fa-IR") : "۱۴۰۵/۰۲/۰۱",
-      description: `سند حسابداری اصلاحیه بودجه (${amd.amendment_type === "increase" ? "افزایشی" : "کاهشی"}) - ${amd.description || selectedAgr.title}`,
-      total_amount: Number(amd.amount) || 0,
-      type_label: "اصلاحیه بودجه",
-      badge_color: "bg-amber-50 text-amber-700 border-amber-200"
-    });
-  });
-
-  matchedAllocations.forEach((alc, idx) => {
-    creditBudgetDocuments.push({
-      id: `DOC-ALC-${alc._id || idx}`,
-      document_number: alc.allocation_number || `DOC-ALC-${idx + 101}`,
-      date: alc.created_at ? new Date(alc.created_at).toLocaleDateString("fa-IR") : "۱۴۰۵/۰۳/۰۱",
-      description: `سند حسابداری ابلاغ تخصیص اعتبار به شماره ${alc.allocation_number || idx + 1}`,
-      total_amount: Number(alc.amount) || 0,
-      type_label: "تخصیص اعتبار",
-      badge_color: "bg-blue-50 text-blue-700 border-blue-200"
-    });
-  });
-
-  matchedObligations.forEach((obl, idx) => {
-    creditBudgetDocuments.push({
-      id: `DOC-OBL-${obl._id || idx}`,
-      document_number: obl.obligation_number || `DOC-OBL-${idx + 101}`,
-      date: obl.created_at ? new Date(obl.created_at).toLocaleDateString("fa-IR") : "۱۴۰۵/۰۴/۰۱",
-      description: `سند حسابداری تعهد قطعی مالی به نفع ${obl.beneficiary_name || "ذینفع"}`,
-      total_amount: Number(obl.amount) || 0,
-      type_label: "تعهد قطعی",
-      badge_color: "bg-purple-50 text-purple-700 border-purple-200"
-    });
-  });
-
-  matchedPayments.forEach((pay, idx) => {
-    creditBudgetDocuments.push({
-      id: `DOC-PAY-${pay._id || idx}`,
-      document_number: pay.remittance_number || `DOC-PAY-${idx + 101}`,
-      date: pay.created_at ? new Date(pay.created_at).toLocaleDateString("fa-IR") : "۱۴۰۵/۰۵/۰۱",
-      description: `سند پرداخت و تسویه حواله بانکی به نام ${pay.recipient_name || 'دریافت‌کننده'}`,
-      total_amount: Number(pay.amount) || 0,
-      type_label: "پرداخت حواله",
-      badge_color: "bg-emerald-50 text-emerald-700 border-emerald-200"
-    });
-  });
-
   // ۲. استخراج اسناد از دفتر اسناد عمومی (شامل اسناد تاییدشده مرتبط)
   const matchedJournalDocuments = documents.filter((doc) => {
     if (!doc) return false;
@@ -303,8 +207,8 @@ export default function CreditCardModule() {
     const totalAmt = totalLinesDebit || Number(doc.total_amount) || Number(doc.amount) || 0;
     return {
       id: doc._id || doc.document_number,
-      document_number: doc.document_number || doc.doc_number || (doc._id ? `DOC-${doc._id.substring(0, 6).toUpperCase()}` : "سند ثبت‌شده"),
-      date: doc.document_date || doc.date || "۱۴۰۵/۰۱/۰۱",
+      document_number: doc.document_number || doc.doc_number || (doc._id ? `DOC-${doc._id.substring(0, 6).toUpperCase()}` : "—"),
+      date: doc.document_date || doc.date || "—",
       description: doc.description || `سند عمومی حسابداری ثبت‌شده در دفتر اسناد`,
       total_amount: totalAmt,
       type_label: doc.document_type === "PETTY_CASH_PAYMENT" ? "تنخواه" : doc.document_type === "GENERAL_PAYMENT" ? "پرداخت عمومی" : doc.document_type === "REVENUE" ? "درآمد" : "سند عمومی",
@@ -313,7 +217,8 @@ export default function CreditCardModule() {
   });
 
   // ترکیب کلیه اسناد مرتبط با این ردیف
-  const cardDocuments = [...creditBudgetDocuments, ...matchedJournalDocuments];
+  // فقط اسناد واقعی دفتر اسناد؛ هیچ سند ساختگی ساخته نمی‌شود.
+  const cardDocuments = matchedJournalDocuments;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -370,7 +275,7 @@ export default function CreditCardModule() {
                 onChange={(val) => setSelectedAgrId(val)}
                 options={
                   filteredAgreements.length === 0
-                    ? [{ value: "", label: "ردیف بودجه‌ای ثبت نشده است (نمایش نمونه)" }]
+                    ? [{ value: "", label: "ردیف بودجه‌ای ثبت نشده است" }]
                     : filteredAgreements.map((a) => {
                         const codeText = a.program_code ? `[کد ${a.program_code}] ` : "";
                         const numText = a.agreement_number || (a._id ? String(a._id).substring(0, 6) : "");
@@ -413,27 +318,27 @@ export default function CreditCardModule() {
               <div className="grid grid-cols-2 gap-2 text-xs font-mono">
                 <div className="bg-background/80 p-2 rounded-lg border border-border/40 flex justify-between items-center">
                   <span className="text-muted-foreground font-sans text-[11px]">سال مالی:</span>
-                  <span className="font-bold text-foreground">{selectedAgr.fiscal_year || "۱۴۰۵"}</span>
+                  <span className="font-bold text-foreground">{selectedAgr.fiscal_year || "—"}</span>
                 </div>
                 <div className="bg-background/80 p-2 rounded-lg border border-border/40 flex justify-between items-center">
                   <span className="text-muted-foreground font-sans text-[11px]">ردیف:</span>
-                  <span className="font-bold text-foreground">{selectedAgr.agreement_number || "۱۲۳۴"}</span>
+                  <span className="font-bold text-foreground">{selectedAgr.agreement_number || "—"}</span>
                 </div>
                 <div className="bg-background/80 p-2 rounded-lg border border-border/40 flex justify-between items-center">
                   <span className="text-muted-foreground font-sans text-[11px]">برنامه:</span>
-                  <span className="font-bold text-foreground">{selectedAgr.program_code || "۱۰"}</span>
+                  <span className="font-bold text-foreground">{selectedAgr.program_code || "—"}</span>
                 </div>
                 <div className="bg-background/80 p-2 rounded-lg border border-border/40 flex justify-between items-center">
                   <span className="text-muted-foreground font-sans text-[11px]">فعالیت:</span>
-                  <span className="font-bold text-foreground">{selectedAgr.activity_code || "۲۰"}</span>
+                  <span className="font-bold text-foreground">{selectedAgr.activity_code || "—"}</span>
                 </div>
                 <div className="bg-background/80 p-2 rounded-lg border border-border/40 flex justify-between items-center">
                   <span className="text-muted-foreground font-sans text-[11px]">فصل:</span>
-                  <span className="font-bold text-foreground">{selectedAgr.chapter_code || "۰۲"}</span>
+                  <span className="font-bold text-foreground">{selectedAgr.chapter_code || "—"}</span>
                 </div>
                 <div className="bg-background/80 p-2 rounded-lg border border-border/40 flex justify-between items-center">
                   <span className="text-muted-foreground font-sans text-[11px]">ماده:</span>
-                  <span className="font-bold text-foreground">{selectedAgr.article_code || "۰۵"}</span>
+                  <span className="font-bold text-foreground">{selectedAgr.article_code || "—"}</span>
                 </div>
               </div>
 
@@ -444,7 +349,7 @@ export default function CreditCardModule() {
                   <span>کد معین بودجه‌ای:</span>
                 </div>
                 <div className="font-mono font-black text-primary text-[11px] dir-ltr text-left">
-                  {selectedAgr.moein_code || linkedMoein?.code || "۲۱۲۰۰۵"} — {selectedAgr.moein_title || linkedMoein?.title || "سایر هزینه‌های خدماتی"}
+                  {selectedAgr.moein_code || linkedMoein?.code || "—"} — {selectedAgr.moein_title || linkedMoein?.title || "—"}
                 </div>
               </div>
             </div>

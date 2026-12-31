@@ -561,7 +561,7 @@ router.post("/", async (c) => {
   const createdBy = payload.username || undefined;
   const workflowHistory = (Array.isArray(body.workflowHistory) && body.workflowHistory.length)
     ? body.workflowHistory
-    : [{ action: "CREATE", user: createdBy || "سیستم", date: new Date().toISOString(), toStep: initialStep }];
+    : [{ action: "CREATE", user: createdBy || "نامشخص", date: new Date().toISOString(), toStep: initialStep }];
 
   const document_number = await getNextDocumentNumber(fiscal_year, finalDepartmentId);
   const result = await getDb()

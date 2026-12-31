@@ -28,12 +28,12 @@ const INITIAL_FORM = {
   issuingAuthority: "مدیرکل امور اداری و پشتیبانی", // مقام مسئول صادرکننده
 
   // امتیازات و حقوق ثابت و مزایا (۲۲ ردیف حکم کارگزینی - بخش ۴)
-  jobPayPoints: 8300,                 // امتیاز ۱. حق شغل
-  jobPay: 120000000,                  // ۱. حق شغل
-  managementAllowancePoints: 2250,     // امتیاز ۲. فوق العاده مدیریت
-  managementAllowance: 15000000,      // ۲. فوق العاده مدیریت
-  employeePayPoints: 5900,             // امتیاز ۳. حق شاغل
-  employeePay: 45000000,              // ۳. حق شاغل
+  jobPayPoints: "",                 // امتیاز ۱. حق شغل
+  jobPay: "",                  // ۱. حق شغل
+  managementAllowancePoints: "",     // امتیاز ۲. فوق العاده مدیریت
+  managementAllowance: "",      // ۲. فوق العاده مدیریت
+  employeePayPoints: "",             // امتیاز ۳. حق شاغل
+  employeePay: "",              // ۳. حق شاغل
                                       // - جمع حقوق ثابت (الف) = ۱ + ۲ + ۳
   adaptationDiff: 0,                 // ۴. ب) تفاوت تطبیق
   underdevelopedAreaAllowance: 0,     // ۵. ث) فوق العاده مناطق کمتر توسعه یافته
@@ -347,9 +347,9 @@ export default function EmployeeDecrees() {
       fieldOfStudy: emp?.fieldOfStudy || "—",
 
       // Points (امتیازات)
-      jobPayPoints: decree.jobPayPoints ?? emp?.jobPayPoints ?? 8300,
-      managementAllowancePoints: decree.managementAllowancePoints ?? emp?.managementAllowancePoints ?? 2250,
-      employeePayPoints: decree.employeePayPoints ?? emp?.employeePayPoints ?? 5900,
+      jobPayPoints: decree.jobPayPoints ?? emp?.jobPayPoints ?? null,
+      managementAllowancePoints: decree.managementAllowancePoints ?? emp?.managementAllowancePoints ?? null,
+      employeePayPoints: decree.employeePayPoints ?? emp?.employeePayPoints ?? null,
       adaptationDiffPoints: decree.adaptationDiffPoints ?? emp?.adaptationDiffPoints ?? 0,
       underdevelopedAreaAllowancePoints: decree.underdevelopedAreaAllowancePoints ?? emp?.underdevelopedAreaAllowancePoints ?? 0,
       badWeatherAllowancePoints: decree.badWeatherAllowancePoints ?? emp?.badWeatherAllowancePoints ?? 0,
@@ -637,26 +637,26 @@ export default function EmployeeDecrees() {
                     <tr>
                       <td className="text-center font-bold">۱</td>
                       <td className="font-bold">حق شغل</td>
-                      <td className="text-center font-mono font-bold border-r border-slate-950">{Number(selectedDecreeForPrint.jobPayPoints ?? 8300).toLocaleString("fa-IR")}</td>
+                      <td className="text-center font-mono font-bold border-r border-slate-950">{selectedDecreeForPrint.jobPayPoints != null ? Number(selectedDecreeForPrint.jobPayPoints).toLocaleString("fa-IR") : "—"}</td>
                       <td className="text-left font-mono font-bold">{Number(selectedDecreeForPrint.jobPay || 0).toLocaleString("fa-IR")}</td>
                     </tr>
                     <tr>
                       <td className="text-center font-bold">۲</td>
                       <td className="font-bold">فوق العاده مدیریت</td>
-                      <td className="text-center font-mono font-bold border-r border-slate-950">{Number(selectedDecreeForPrint.managementAllowancePoints ?? 2250).toLocaleString("fa-IR")}</td>
+                      <td className="text-center font-mono font-bold border-r border-slate-950">{selectedDecreeForPrint.managementAllowancePoints != null ? Number(selectedDecreeForPrint.managementAllowancePoints).toLocaleString("fa-IR") : "—"}</td>
                       <td className="text-left font-mono font-bold">{Number(selectedDecreeForPrint.managementAllowance || 0).toLocaleString("fa-IR")}</td>
                     </tr>
                     <tr>
                       <td className="text-center font-bold">۳</td>
                       <td className="font-bold">حق شاغل</td>
-                      <td className="text-center font-mono font-bold border-r border-slate-950">{Number(selectedDecreeForPrint.employeePayPoints ?? 5900).toLocaleString("fa-IR")}</td>
+                      <td className="text-center font-mono font-bold border-r border-slate-950">{selectedDecreeForPrint.employeePayPoints != null ? Number(selectedDecreeForPrint.employeePayPoints).toLocaleString("fa-IR") : "—"}</td>
                       <td className="text-left font-mono font-bold">{Number(selectedDecreeForPrint.employeePay || 0).toLocaleString("fa-IR")}</td>
                     </tr>
                     <tr className="bg-slate-100 font-bold">
                       <td className="text-center">—</td>
                       <td className="font-extrabold text-blue-900">- جمع حقوق ثابت (الف)</td>
                       <td className="text-center font-mono font-extrabold text-blue-900 border-r border-slate-950">
-                        {((Number(selectedDecreeForPrint.jobPayPoints ?? 8300)) + (Number(selectedDecreeForPrint.managementAllowancePoints ?? 2250)) + (Number(selectedDecreeForPrint.employeePayPoints ?? 5900))).toLocaleString("fa-IR")}
+                        {[selectedDecreeForPrint.jobPayPoints, selectedDecreeForPrint.managementAllowancePoints, selectedDecreeForPrint.employeePayPoints].every(v => v != null) ? ([selectedDecreeForPrint.jobPayPoints, selectedDecreeForPrint.managementAllowancePoints, selectedDecreeForPrint.employeePayPoints].reduce((s, v) => s + Number(v), 0)).toLocaleString("fa-IR") : "—"}
                       </td>
                       <td className="text-left font-mono font-extrabold text-blue-900">{calcFixedSalaryA(selectedDecreeForPrint).toLocaleString("fa-IR")}</td>
                     </tr>

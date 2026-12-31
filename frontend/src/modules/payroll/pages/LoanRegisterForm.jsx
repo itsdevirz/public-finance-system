@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { useAssets } from "@/context/AssetContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -49,14 +49,6 @@ export default function LoanRegisterForm() {
   const [successMsg, setSuccessMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [editingId, setEditingId] = useState(null);
-
-  // تولید خودکار شماره وام غیرتکراری بر اساس تاریخچه
-  useEffect(() => {
-    if (!editingId) {
-      const nextNum = (employeeLoans?.length || 0) + 1001;
-      setForm(prev => ({ ...prev, loanNumber: `LN-${nextNum}` }));
-    }
-  }, [employeeLoans, editingId]);
 
   function handleInputChange(field, value) {
     let sanitizedValue = toEnglishDigits(value);
@@ -318,7 +310,7 @@ export default function LoanRegisterForm() {
 
                 {/* شماره وام */}
                 <div className="space-y-1.5">
-                  <Label htmlFor="loanNumber" className="text-xs font-bold text-slate-700">شماره وام (کد سیستم)</Label>
+                  <Label htmlFor="loanNumber" className="text-xs font-bold text-slate-700">شماره وام (توسط سیستم تخصیص می‌یابد)</Label>
                   <Input
                     id="loanNumber"
                     type="text"
