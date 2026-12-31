@@ -24,15 +24,12 @@ const BANKS = [
 ];
 
 const INITIAL_FORM = {
-  checkNumber: "",
   bank:        "",
   payee:       "",
   issueDate:   "",
   amount:      "",
   dueDate:     "",
   description: "",
-  reference:   "",
-  isGuarantee: false,
 };
 
 // ─── کامپوننت‌های کمکی ────────────────────────────────────────────────────
@@ -150,7 +147,7 @@ export default function CheckIssuance() {
     setResult(null);
   }
 
-  const canSave = form.checkNumber && form.bank &&
+  const canSave = form.bank &&
                   form.payee && form.issueDate && form.amount && form.dueDate;
 
   return (
@@ -196,14 +193,13 @@ export default function CheckIssuance() {
         <CardContent className="pt-6 px-6 pb-6">
           <div className="grid grid-cols-2 gap-x-8 gap-y-5" dir="rtl">
 
-            {/* ردیف ۱: شماره چک + بانک */}
-            <Field label="شماره چک" required>
+            {/* شماره چک بهصورت خودکار توسط سامانهٔ سرور تولید میشود و در همین صفحه ورودی ندارد */}
+            <Field label="شماره چک">
               <Input
-                value={form.checkNumber}
-                onChange={set("checkNumber")}
-                placeholder="شماره چک را وارد کنید"
-                className="h-10 text-sm"
-                dir="ltr"
+                value="بهصورت خودکار توسط سامانه تولید میشود"
+                readOnly
+                disabled
+                className="h-10 text-xs text-muted-foreground"
               />
             </Field>
 
@@ -258,31 +254,6 @@ export default function CheckIssuance() {
                 className="h-10 text-sm"
               />
             </Field>
-
-            {/* ردیف ۷: ارجاع — full width */}
-            <Field label="ارجاع" fullWidth>
-              <Input
-                value={form.reference}
-                onChange={set("reference")}
-                placeholder="شماره ارجاع را وارد کنید (اختیاری)"
-                className="h-10 text-sm"
-                dir="ltr"
-              />
-            </Field>
-
-            {/* چک‌باکس چک تضمینی */}
-            <div className="col-span-2 flex items-center gap-2" dir="rtl">
-              <input
-                id="isGuarantee"
-                type="checkbox"
-                checked={form.isGuarantee}
-                onChange={set("isGuarantee")}
-                className="h-4 w-4 rounded border-input accent-blue-600 cursor-pointer"
-              />
-              <label htmlFor="isGuarantee" className="text-sm cursor-pointer select-none">
-                چک تضمینی
-              </label>
-            </div>
 
           </div>
         </CardContent>
