@@ -5,6 +5,7 @@ import type { Agreement, CreditAllocation, CreditReceipt, CreditDelegation } fro
 import { logAuditEvent, extractClientIp } from "../lib/auditLogger.js";
 import { verifyToken } from "../lib/auth.js";
 import { buildInitialWorkflowFields, departmentIdFromRequest } from "../lib/documentWorkflow.js";
+import { getNextDocumentNumber } from "../lib/documentNumbering.js";
 
 const router = new Hono();
 
@@ -130,12 +131,14 @@ router.post("/agreements", async (c) => {
   // ثبت سند حسابداری دوبل در دفتر کل (journal_documents) و ورود به چرخه تأیید سازمانی
   if (body.status === "confirmed" || body.issue_journal_voucher !== false) {
     try {
-      const docNum = await nextSequenceNumber(getDb(), "journal_documents", "document_number", "DOC-AGR-");
+      const agreementFiscalYear = Number(body.fiscal_year) || 1404;
+      const agreementDepartmentId = departmentIdFromRequest(c, body.departmentId);
+      const docNum = await getNextDocumentNumber(agreementFiscalYear, agreementDepartmentId);
       await getDb().collection("journal_documents").insertOne({
         document_number: docNum,
         document_type: "BUDGET_AGREEMENT",
-        fiscal_year: Number(body.fiscal_year) || 1404,
-        ...buildInitialWorkflowFields({ createdBy: authUser.username, departmentId: departmentIdFromRequest(c, body.departmentId) }),
+        fiscal_year: agreementFiscalYear,
+        ...buildInitialWorkflowFields({ createdBy: authUser.username, departmentId: agreementDepartmentId }),
         document_date: new Date().toLocaleDateString("fa-IR"),
         description: `سند حسابداری خودکار موافقتنامه بودجه (${sourceTitle}): ${body.title || agreement_number}`,
         agreement_id: result.insertedId.toHexString(),
@@ -248,12 +251,14 @@ router.post("/agreements/:id", async (c) => {
       const isReduction = diff < 0;
       const absAmount = Math.abs(diff);
 
-      const docNum = await nextSequenceNumber(getDb(), "journal_documents", "document_number", "DOC-AMEND-");
+      const amendFiscalYear = Number(body.fiscal_year || oldDoc.fiscal_year) || 1404;
+      const amendDepartmentId = departmentIdFromRequest(c, (body as any).departmentId);
+      const docNum = await getNextDocumentNumber(amendFiscalYear, amendDepartmentId);
       await getDb().collection("journal_documents").insertOne({
         document_number: docNum,
         document_type: isReduction ? "AGREEMENT_REDUCTION" : "AGREEMENT_INCREASE",
-        fiscal_year: Number(body.fiscal_year || oldDoc.fiscal_year) || 1404,
-        ...buildInitialWorkflowFields({ createdBy: authUser.username, departmentId: departmentIdFromRequest(c, (body as any).departmentId) }),
+        fiscal_year: amendFiscalYear,
+        ...buildInitialWorkflowFields({ createdBy: authUser.username, departmentId: amendDepartmentId }),
         document_date: new Date().toLocaleDateString("fa-IR"),
         description: isReduction
           ? `سند حسابداری معکوس اصلاحیه کاهش اعتبار موافقتنامه (${sourceTitle}): ${oldDoc.title || oldDoc.agreement_number}`
@@ -427,12 +432,14 @@ router.post("/allocations", async (c) => {
 
   // ایجاد سند حسابداری تعهدی بودجه‌ای تخصیص و ورود آن به چرخه تأیید
   try {
-    const docNum = await nextSequenceNumber(getDb(), "journal_documents", "document_number", "DOC-ALLOC-");
+    const allocFiscalYear = Number(body.fiscal_year) || 1404;
+    const allocDepartmentId = departmentIdFromRequest(c, body.departmentId);
+    const docNum = await getNextDocumentNumber(allocFiscalYear, allocDepartmentId);
     await db.collection("journal_documents").insertOne({
       document_number: docNum,
       document_type: "CREDIT_ALLOCATION",
-      fiscal_year: Number(body.fiscal_year) || 1404,
-      ...buildInitialWorkflowFields({ createdBy: authUser.username, departmentId: departmentIdFromRequest(c, body.departmentId) }),
+      fiscal_year: allocFiscalYear,
+      ...buildInitialWorkflowFields({ createdBy: authUser.username, departmentId: allocDepartmentId }),
       document_date: new Date().toLocaleDateString("fa-IR"),
       description: `سند حسابداری خودکار تخصیص اعتبار (${sourceTitle}): ${body.title || allocation_number}`,
       allocation_id: result.insertedId.toHexString(),
@@ -1848,7 +1855,9 @@ router.post("/receipts", async (c) => {
   let journalDocNum = null;
   if (body.issue_journal_voucher !== false) {
     try {
-      journalDocNum = await nextSequenceNumber(getDb(), "journal_documents", "document_number", "DOC-RCPT-");
+      const receiptFiscalYear = Number(body.fiscalYear || body.fiscal_year) || 1404;
+      const receiptDepartmentId = departmentIdFromRequest(c, body.departmentId);
+      journalDocNum = await getNextDocumentNumber(receiptFiscalYear, receiptDepartmentId);
       const isCapital = body.creditCategory === "capital" || body.credit_category === "capital";
       const isCentral = body.creditType === "central" || body.credit_type === "notified" || body.creditType === "notified";
       const isPrior = body.yearType === "prior" || String(body.yearType) === "3" || body.yearType === "سنواتی";
@@ -1905,8 +1914,8 @@ router.post("/receipts", async (c) => {
       await getDb().collection("journal_documents").insertOne({
         document_number: journalDocNum,
         document_type: "CREDIT_RECEIPT",
-        fiscal_year: Number(body.fiscalYear || body.fiscal_year) || 1404,
-        ...buildInitialWorkflowFields({ createdBy: authUser.username, departmentId: departmentIdFromRequest(c, body.departmentId) }),
+        fiscal_year: receiptFiscalYear,
+        ...buildInitialWorkflowFields({ createdBy: authUser.username, departmentId: receiptDepartmentId }),
         document_date: body.receiptDate || new Date().toLocaleDateString("fa-IR"),
         description: `سند حسابداری دریافت اعتبارات ${catTitle} - ${typeTitle} - سال ${yearTitle} (${srcTitle}): ${body.description || receipt_number}`,
         receipt_id: result.insertedId.toHexString(),

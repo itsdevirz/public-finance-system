@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { getDb } from "../db/index.js";
 import type { Check } from "../db/types.js";
 import { buildInitialWorkflowFields, departmentIdFromRequest } from "../lib/documentWorkflow.js";
+import { getNextDocumentNumber } from "../lib/documentNumbering.js";
 
 const router = new Hono();
 
@@ -54,14 +55,15 @@ router.post("/", async (c) => {
 
   const check_number = await generateCheckNumber(fiscal_year);
   const db = getDb();
+  const checkDepartmentId = departmentIdFromRequest(c);
 
   // Create journal document (with embedded lines) و ورود به چرخه تأیید سازمانی
   const docResult = await db.collection("journal_documents").insertOne({
-    document_number: `DOC-CHK-${check_number}`,
+    document_number: await getNextDocumentNumber(fiscal_year, checkDepartmentId),
     document_type: "PETTY_CASH_PAYMENT",
     ...buildInitialWorkflowFields({
       createdBy: (c.get as any)("jwtPayload")?.username,
-      departmentId: departmentIdFromRequest(c),
+      departmentId: checkDepartmentId,
     }),
     fiscal_year,
     document_date: issue_date,

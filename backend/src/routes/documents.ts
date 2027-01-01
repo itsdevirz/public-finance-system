@@ -6,6 +6,14 @@ import type { JournalDocument, JournalLine } from "../db/types.js";
 import { decryptDocument } from "../lib/crypto.js";
 import { serialize } from "../lib/helpers.js";
 import { canCreateDocument, getRoleFlags, previousStepFor, FINAL_STATUSES } from "../lib/documentWorkflow.js";
+import {
+  getNextDocumentNumber,
+  fixAndMigrateDocumentNumbers,
+  backfillMissingAgreementDocuments,
+  buildDocumentDepartmentFilter,
+} from "../lib/documentNumbering.js";
+
+export { getNextDocumentNumber, fixAndMigrateDocumentNumbers };
 
 import sanamaCodes from "../data/sanamaCodes.json";
 
@@ -187,133 +195,6 @@ router.post("/migrate", async (c) => {
   return c.json({ message: `${updated} سند به‌روزرسانی شد`, updated, total: docs.length });
 });
 
-export async function getNextDocumentNumber(fiscalYear: number | string, departmentId?: string): Promise<string> {
-  const db = getDb();
-  const fyNum = Number(fiscalYear) || 1405;
-  const fyStr = String(fyNum);
-
-  const query: any = {
-    $or: [
-      { fiscal_year: fyNum },
-      { "rawHeader.fiscalYear": fyStr }
-    ]
-  };
-
-  if (departmentId && departmentId !== "all") {
-    let isDef = false;
-    let deptCode = "";
-    try {
-      let dept: any = null;
-      if (ObjectId.isValid(departmentId)) {
-        dept = await db.collection("departments").findOne({ _id: new ObjectId(departmentId) });
-      } else {
-        dept = await db.collection("departments").findOne({ code: departmentId });
-      }
-      if (dept) {
-        isDef = Boolean(dept.isDefault);
-        deptCode = dept.code;
-      }
-    } catch (_) {}
-
-    const deptFilter = isDef
-      ? {
-          $or: [
-            { departmentId },
-            { departmentId: deptCode },
-            { departmentId: { $exists: false } },
-            { departmentId: null },
-            { departmentId: "" }
-          ]
-        }
-      : {
-          $or: [
-            { departmentId },
-            { departmentId: deptCode }
-          ]
-        };
-
-    query.$and = [deptFilter];
-  }
-
-  const docs = await db
-    .collection<JournalDocument>("journal_documents")
-    .find(query)
-    .project({ document_number: 1, rawHeader: 1 })
-    .toArray();
-
-  let maxNo = 0;
-  for (const d of docs) {
-    const rawNo = String(d.document_number || d.rawHeader?.docNo || "").trim();
-    const cleanNum = rawNo.replace(/\D/g, "");
-    const num = parseInt(cleanNum, 10);
-    if (!isNaN(num) && num > 0 && num < 100000000) {
-      if (num > maxNo) {
-        maxNo = num;
-      }
-    }
-  }
-
-  return String(maxNo + 1);
-}
-
-export async function fixAndMigrateDocumentNumbers(): Promise<{ updated: number }> {
-  const db = getDb();
-  const docs = await db
-    .collection<JournalDocument>("journal_documents")
-    .find()
-    .sort({ _id: 1 })
-    .toArray();
-
-  const fyGroups = new Map<string, JournalDocument[]>();
-  for (const doc of docs) {
-    const fy = String(doc.fiscal_year || "1405");
-    if (!fyGroups.has(fy)) {
-      fyGroups.set(fy, []);
-    }
-    fyGroups.get(fy)!.push(doc);
-  }
-
-  let updatedCount = 0;
-
-  for (const [, groupDocs] of fyGroups.entries()) {
-    let seq = 1;
-    for (const doc of groupDocs) {
-      const currentDocNo = String(doc.document_number || "");
-      const targetDocNo = String(seq);
-
-      if (currentDocNo !== targetDocNo || currentDocNo.startsWith("DOC-")) {
-        await db.collection<JournalDocument>("journal_documents").updateOne(
-          { _id: doc._id },
-          { $set: { document_number: targetDocNo } }
-        );
-        updatedCount++;
-      }
-      seq++;
-    }
-  }
-
-  // ارتقای وضعیت اسناد نهایی شده به «صدور سند قطعی»
-  await db.collection<JournalDocument>("journal_documents").updateMany(
-    {
-      $or: [
-        { workflowStep: "FINAL" },
-        { status: "تأییدشده" },
-        { status: "CONFIRMED" },
-        { status: "FINAL" },
-      ]
-    },
-    {
-      $set: {
-        status: "صدور سند قطعی",
-        workflowStep: "FINAL",
-        currentAssigneeRole: "تکمیل شده"
-      }
-    }
-  );
-
-  return { updated: updatedCount };
-}
-
 // GET /api/documents/next-number/:fiscalYear
 router.get("/next-number/:fiscalYear", async (c) => {
   const fy = c.req.param("fiscalYear");
@@ -361,10 +242,13 @@ router.get("/", async (c) => {
   const db = getDb();
   if (!hasCheckedLegacyDocNumbers) {
     try {
+      // ۱) شماره‌های قدیمی غیرترتیبی (مثل DOC-AGR-) اصلاح می‌شوند
       const legacyDoc = await db.collection("journal_documents").findOne({ document_number: { $regex: /^DOC-/ } });
       if (legacyDoc) {
         await fixAndMigrateDocumentNumbers();
       }
+      // ۲) موافقتنامه‌های تأییدشده‌ای که سند حسابداری‌شان جا افتاده، به لیست اسناد برمی‌گردند
+      await backfillMissingAgreementDocuments();
     } catch (_) {}
     hasCheckedLegacyDocNumbers = true;
   }
@@ -372,37 +256,8 @@ router.get("/", async (c) => {
   const requestedDeptId = c.req.query("departmentId") || c.req.header("x-department-id");
   const query: any = {};
 
-  if (requestedDeptId && requestedDeptId !== "all") {
-    let isDef = false;
-    let deptCode = "";
-    try {
-      let dept: any = null;
-      if (ObjectId.isValid(requestedDeptId)) {
-        dept = await db.collection("departments").findOne({ _id: new ObjectId(requestedDeptId) });
-      } else {
-        dept = await db.collection("departments").findOne({ code: requestedDeptId });
-      }
-      if (dept) {
-        isDef = Boolean(dept.isDefault);
-        deptCode = dept.code;
-      }
-    } catch (_) {}
-
-    if (isDef) {
-      query.$or = [
-        { departmentId: requestedDeptId },
-        { departmentId: deptCode },
-        { departmentId: { $exists: false } },
-        { departmentId: null },
-        { departmentId: "" }
-      ];
-    } else {
-      query.$or = [
-        { departmentId: requestedDeptId },
-        { departmentId: deptCode }
-      ];
-    }
-  }
+  const deptFilter = await buildDocumentDepartmentFilter(requestedDeptId);
+  if (deptFilter) query.$or = deptFilter.$or;
 
   const data = await db
     .collection<JournalDocument>("journal_documents")
