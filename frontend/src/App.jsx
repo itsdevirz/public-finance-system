@@ -1,5 +1,5 @@
-import React, { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import React, { lazy, Suspense, useEffect, useState } from "react";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { Landmark, Loader2, AlertCircle, RefreshCw } from "lucide-react";
 import { AuthProvider } from "./context/AuthContext";
 import { FiscalYearProvider } from "./context/FiscalYearContext";
@@ -96,21 +96,32 @@ function AppRoutes({ routes }) {
 
 function Layout() {
   useAmountPlusShortcut();
+  const location = useLocation();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // با رفتن به هر صفحه، کشوی منو بسته و ماتی برداشته می‌شود
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname]);
+
   return (
     <AssetProvider>
       <InventoryProvider>
         <TabProvider>
           <div className="flex h-screen overflow-hidden bg-background selection:bg-accent/20 selection:text-primary">
             <LoginSecurityNoticeModal />
-            <Sidebar />
             <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
-              <TabBar />
+              <TabBar
+                sidebarOpen={sidebarOpen}
+                onToggleSidebar={() => setSidebarOpen((v) => !v)}
+              />
               <main className="flex-1 overflow-y-auto px-2 md:px-4 py-3 transition-all duration-300">
                 <Suspense fallback={<PageLoader />}>
                   <AppRoutes routes={layoutRoutes} />
                 </Suspense>
               </main>
             </div>
+            <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
           </div>
         </TabProvider>
       </InventoryProvider>

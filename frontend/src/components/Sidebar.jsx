@@ -1,4 +1,4 @@
-import { useState, useRef, createContext, useContext, memo, useCallback, useMemo } from "react";
+import { useState, useRef, createContext, useContext, memo, useCallback, useMemo, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { ChevronLeft, LogOut, Landmark, Laptop, Search, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -204,12 +204,22 @@ const SidebarItem = memo(function SidebarItem({ label, num, to, subItems }) {
 });
 
 // ─── Sidebar ─────────────────────────────────────────────────────────────────
-export default function Sidebar() {
+export default function Sidebar({ open = false, onClose = () => {} }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [sessionsModalOpen, setSessionsModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const isAdminUser = user?.role === "admin" || user?.role === "مدیر سیستم" || user?.username?.toLowerCase() === "admin";
+
+  // بستن کشو با کلید Esc
+  useEffect(() => {
+    if (!open) return;
+    function handleKey(e) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [open, onClose]);
 
   // ★ الزام افتا (مورد ۱۲): فقط گزینه‌هایی نمایش داده می‌شوند که کاربر مجاز به دیدن آن‌هاست.
   const visibleTopNav = useMemo(() => filterMenuItemsByAccess(TOP_NAV, user), [user]);
@@ -275,7 +285,35 @@ export default function Sidebar() {
 
   return (
     <>
-      <nav className="relative z-[100] flex w-[240px] shrink-0 flex-col overflow-visible bg-sidebar text-sidebar-foreground border-l border-sidebar-border shadow-xl">
+      {/* پوشش مات‌کنندهٔ برنامه تا زمانی که کشوی منو باز است */}
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className={cn(
+          "fixed inset-0 z-[30] bg-slate-950/50 backdrop-blur-[2px] transition-opacity duration-300",
+          open ? "opacity-100" : "pointer-events-none opacity-0"
+        )}
+      />
+
+      <nav
+        aria-hidden={!open}
+        style={{
+          transform: open ? "translateX(0)" : "translateX(100%)",
+          visibility: open ? "visible" : "hidden",
+          transition: `transform 300ms ease-out, visibility 0s linear ${open ? "0s" : "300ms"}`,
+        }}
+        className="fixed right-0 top-0 z-[100] flex h-screen w-[240px] shrink-0 flex-col overflow-visible bg-sidebar text-sidebar-foreground border-l border-sidebar-border shadow-2xl"
+      >
+        {/* دکمهٔ بستن کشو */}
+        <button
+          type="button"
+          onClick={onClose}
+          title="بستن منو"
+          className="absolute left-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-lg text-sidebar-foreground/50 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground cursor-pointer"
+        >
+          <X className="h-4 w-4" />
+        </button>
+
         {/* لوگو */}
         <button
           onClick={() => navigate("/")}

@@ -9,12 +9,14 @@ import {
   XCircle,
   AlertCircle,
   LayoutGrid,
+  PanelRightOpen,
+  PanelRightClose,
 } from "lucide-react";
 import { useTabs } from "@/context/TabContext";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
-export default function TabBar() {
+export default function TabBar({ sidebarOpen = false, onToggleSidebar = () => {} }) {
   const { tabs, activeTabId, activateTab, closeTab, closeAllTabs } = useTabs();
   const scrollContainerRef = useRef(null);
 
@@ -51,6 +53,26 @@ export default function TabBar() {
     <div className="sticky top-0 z-40 flex w-full flex-col border-b border-border/70 bg-card/85 backdrop-blur-md transition-colors dir-rtl select-none shadow-sm">
       <div className="flex items-center justify-between px-2 py-1.5 gap-2 overflow-hidden">
         
+        {/* دکمهٔ منوی اصلی (بالا سمت راست برنامه) */}
+        <button
+          type="button"
+          onClick={onToggleSidebar}
+          title={sidebarOpen ? "بستن منوی اصلی" : "منوی اصلی"}
+          className={cn(
+            "flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-bold transition-colors cursor-pointer",
+            sidebarOpen
+              ? "border-primary/40 bg-primary/15 text-primary"
+              : "border-border/50 text-muted-foreground hover:bg-muted hover:text-foreground"
+          )}
+        >
+          {sidebarOpen ? (
+            <PanelRightClose className="h-4 w-4" />
+          ) : (
+            <PanelRightOpen className="h-4 w-4" />
+          )}
+          <span className="hidden sm:inline">منوی اصلی</span>
+        </button>
+
         {/* Scroll Left Button (for RTL) */}
         <button
           onClick={scrollRight}
