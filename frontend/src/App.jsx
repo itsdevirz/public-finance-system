@@ -10,6 +10,7 @@ import { TabProvider } from "./context/TabContext";
 import TabBar from "./components/layout/TabBar";
 import PrivateRoute from "./components/PrivateRoute";
 import Sidebar from "./components/Sidebar";
+import SetupGate from "./components/SetupGate";
 import LoginSecurityNoticeModal from "./components/LoginSecurityNoticeModal";
 import Placeholder from "./pages/Placeholder";
 import NotFound from "./pages/NotFound";
@@ -131,7 +132,9 @@ export default function App() {
                     path="/*"
                     element={
                       <PrivateRoute>
-                        <Layout />
+                        <SetupGate>
+                          <Layout />
+                        </SetupGate>
                       </PrivateRoute>
                     }
                   />
